@@ -18,7 +18,6 @@ export default function RootLayout({
     <html lang="en" className="dark">
       <body
         className={`${inter.className} antialiased`}
-        cz-shortcut-listen="true"
       >
         {children}
       </body>

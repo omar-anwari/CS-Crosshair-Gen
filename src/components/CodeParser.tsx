@@ -26,15 +26,9 @@ const CodeParser: React.FC<CodeParserProps> = ({ onConfigParsed }) => {
             // Decode the share code
             const crosshair = decodeCrosshairShareCode(trimmedCode);
             
-            // Log for debugging
-            console.log('Decoded crosshair:', crosshair);
-            
             // Convert to UI config
             const uiConfig = convertToUIConfig(crosshair);
-            
-            // Log for debugging
-            console.log('UI Config:', uiConfig);
-            
+
             // Pass to parent
             onConfigParsed(uiConfig);
             
@@ -59,7 +53,7 @@ const CodeParser: React.FC<CodeParserProps> = ({ onConfigParsed }) => {
                     type="text"
                     value={shareCode}
                     onChange={(e) => setShareCode(e.target.value)}
-                    onKeyPress={handleKeyPress}
+                    onKeyDown={handleKeyPress}
                     placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"
                     style={{
                         flex: 1,
