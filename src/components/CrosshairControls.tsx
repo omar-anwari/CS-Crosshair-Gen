@@ -1,5 +1,5 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { CrosshairConfig } from '../types/crosshair';
 
 interface CrosshairControlsProps {
@@ -22,6 +22,18 @@ const DEFAULT_CONFIG: CrosshairConfig = {
 
 const CrosshairControls: React.FC<CrosshairControlsProps> = ({ config, onConfigChange }) => {
     const [showColorPicker, setShowColorPicker] = useState(false);
+    const colorPickerRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!showColorPicker) return;
+        const handleClickOutside = (e: MouseEvent) => {
+            if (colorPickerRef.current && !colorPickerRef.current.contains(e.target as Node)) {
+                setShowColorPicker(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [showColorPicker]);
     
     // Use default config if config is undefined
     const safeConfig = config || DEFAULT_CONFIG;
@@ -318,7 +330,7 @@ const CrosshairControls: React.FC<CrosshairControlsProps> = ({ config, onConfigC
                 </div>
                 
                 {/* Custom Color */}
-                <div style={{ position: 'relative' }}>
+                <div style={{ position: 'relative' }} ref={colorPickerRef}>
                     <div
                         onClick={() => setShowColorPicker(!showColorPicker)}
                         style={{
@@ -618,9 +630,9 @@ const CrosshairControls: React.FC<CrosshairControlsProps> = ({ config, onConfigC
             </div>
 
             {/* Center Dot Toggle */}
-            <div style={{ 
-                display: 'flex', 
-                alignItems: 'center', 
+            <div style={{
+                display: 'flex',
+                alignItems: 'center',
                 justifyContent: 'space-between',
                 padding: '8px 0'
             }}>
@@ -656,6 +668,32 @@ const CrosshairControls: React.FC<CrosshairControlsProps> = ({ config, onConfigC
                     }} />
                 </button>
             </div>
+
+            {/* Reset to defaults */}
+            <button
+                onClick={() => onConfigChange(DEFAULT_CONFIG)}
+                style={{
+                    width: '100%',
+                    padding: '8px',
+                    background: 'transparent',
+                    border: '1px solid rgba(139, 92, 246, 0.2)',
+                    borderRadius: '6px',
+                    color: '#6b6b80',
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s'
+                }}
+                onMouseEnter={(e) => {
+                    e.currentTarget.style.borderColor = 'rgba(139, 92, 246, 0.4)';
+                    e.currentTarget.style.color = '#a1a1aa';
+                }}
+                onMouseLeave={(e) => {
+                    e.currentTarget.style.borderColor = 'rgba(139, 92, 246, 0.2)';
+                    e.currentTarget.style.color = '#6b6b80';
+                }}
+            >
+                Reset to defaults
+            </button>
         </div>
     );
 };

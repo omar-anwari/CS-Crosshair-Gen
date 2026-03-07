@@ -19,27 +19,37 @@ const BackgroundSelector: React.FC<BackgroundSelectorProps> = ({ onSelect, curre
                     key={bg.name}
                     onClick={() => onSelect(bg.path)}
                     style={{
-                        width: '100px',
-                        height: '100px',
+                        width: '80px',
                         borderRadius: '8px',
-                        border: currentBackground === bg.path 
-                            ? '3px solid #8b5cf6' 
+                        border: currentBackground === bg.path
+                            ? '2px solid #8b5cf6'
                             : '1px solid rgba(139, 92, 246, 0.2)',
                         overflow: 'hidden',
                         cursor: 'pointer',
-                        position: 'relative',
                         padding: 0,
-                        background: '#1e1e2e'
+                        background: '#1e1e2e',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        transition: 'border-color 0.2s'
                     }}
-                    title={bg.name}
                 >
                     <div style={{
                         width: '100%',
-                        height: '100%',
+                        height: '56px',
                         backgroundImage: `url(${bg.path})`,
                         backgroundSize: 'cover',
-                        backgroundPosition: 'center'
+                        backgroundPosition: 'center',
+                        flexShrink: 0
                     }} />
+                    <div style={{
+                        padding: '4px 0',
+                        color: currentBackground === bg.path ? '#a78bfa' : '#a1a1aa',
+                        fontSize: '11px',
+                        textAlign: 'center',
+                        fontWeight: '500'
+                    }}>
+                        {bg.name}
+                    </div>
                 </button>
             ))}
         </div>

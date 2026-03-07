@@ -10,6 +10,7 @@ interface ConsoleCommandsProps {
 const ConsoleCommands: React.FC<ConsoleCommandsProps> = ({ config }) => {
     const [commands, setCommands] = useState<string[]>([]);
     const [copied, setCopied] = useState(false);
+    const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
     useEffect(() => {
         try {
@@ -46,14 +47,14 @@ const ConsoleCommands: React.FC<ConsoleCommandsProps> = ({ config }) => {
                 lineHeight: '1.8'
             }}>
                 {commands.map((cmd, index) => (
-                    <div 
-                        key={index} 
-                        style={{ 
+                    <div
+                        key={index}
+                        style={{
                             color: '#e4e4e7',
                             marginBottom: '6px',
                             padding: '4px 8px',
                             borderRadius: '4px',
-                            background: 'rgba(139, 92, 246, 0.05)',
+                            background: hoveredIndex === index ? 'rgba(139, 92, 246, 0.15)' : 'rgba(139, 92, 246, 0.05)',
                             cursor: 'pointer',
                             transition: 'all 0.2s',
                             display: 'flex',
@@ -61,21 +62,18 @@ const ConsoleCommands: React.FC<ConsoleCommandsProps> = ({ config }) => {
                             alignItems: 'center'
                         }}
                         onClick={() => handleCopyCommand(cmd)}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.background = 'rgba(139, 92, 246, 0.15)';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.background = 'rgba(139, 92, 246, 0.05)';
-                        }}
-                        title="Click to copy"
+                        onMouseEnter={() => setHoveredIndex(index)}
+                        onMouseLeave={() => setHoveredIndex(null)}
                     >
                         <span>{cmd}</span>
                         <span style={{
                             fontSize: '10px',
                             color: '#6b6b80',
-                            marginLeft: '8px'
+                            marginLeft: '8px',
+                            opacity: hoveredIndex === index ? 1 : 0,
+                            transition: 'opacity 0.15s'
                         }}>
-                            Click to copy
+                            copy
                         </span>
                     </div>
                 ))}

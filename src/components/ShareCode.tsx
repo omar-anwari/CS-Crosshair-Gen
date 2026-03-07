@@ -48,6 +48,7 @@ const ShareCode: React.FC<ShareCodeProps> = ({ config }) => {
                     borderRadius: '6px',
                     color: '#ffffff',
                     fontSize: '13px',
+                    fontFamily: 'monospace',
                     marginBottom: '12px'
                 }}
             />

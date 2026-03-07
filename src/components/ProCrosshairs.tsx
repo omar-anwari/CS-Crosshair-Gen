@@ -29,7 +29,7 @@ const ProCrosshairs: React.FC<ProCrosshairsProps> = ({ onSelectCrosshair }) => {
 
     const handleCopyCode = (code: string, playerName: string, e: React.MouseEvent) => {
         e.stopPropagation();
-        navigator.clipboard.writeText(code);
+        navigator.clipboard.writeText(code).catch(() => {});
         setCopiedCode(playerName);
         setTimeout(() => setCopiedCode(''), 2000);
     };
