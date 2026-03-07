@@ -25,7 +25,7 @@ const Page = () => {
     });
 
     const [background, setBackground] = useState(BACKGROUNDS[0].path);
-    const [isDesktop, setIsDesktop] = useState(false);
+    const [isDesktop, setIsDesktop] = useState(true);
     const [isMobile, setIsMobile] = useState(false);
     const [history, setHistory] = useState<CrosshairConfig[]>([]);
 
@@ -271,8 +271,7 @@ const Page = () => {
                     <div style={{
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: '24px',
-                        order: 1
+                        gap: '24px'
                     }}>
                         {/* Preview Section */}
                         <div style={{
@@ -364,8 +363,7 @@ const Page = () => {
                     <div style={{
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: '24px',
-                        order: 2
+                        gap: '24px'
                     }}>
                         {/* Customize Section */}
                         <div style={{
