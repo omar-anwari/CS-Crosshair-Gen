@@ -23,13 +23,13 @@ const ConsoleCommands: React.FC<ConsoleCommandsProps> = ({ config }) => {
 
     const handleCopyAll = () => {
         const allCommands = commands.join('\n');
-        navigator.clipboard.writeText(allCommands);
+        navigator.clipboard.writeText(allCommands).catch(() => {});
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };
 
     const handleCopyCommand = (command: string) => {
-        navigator.clipboard.writeText(command);
+        navigator.clipboard.writeText(command).catch(() => {});
     };
 
     return (

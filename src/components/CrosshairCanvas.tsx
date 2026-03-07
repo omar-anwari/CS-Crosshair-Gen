@@ -1,5 +1,5 @@
 'use client';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CrosshairConfig } from '../types/crosshair';
 
 export const BACKGROUNDS = [
@@ -84,7 +84,7 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
   };
 
   // Function to draw crosshair on a canvas
-  const drawCrosshair = (ctx: CanvasRenderingContext2D, centerX: number, centerY: number, scale: number = 1) => {
+  const drawCrosshair = useCallback((ctx: CanvasRenderingContext2D, centerX: number, centerY: number, scale: number = 1) => {
     const hex = crosshairConfig.color.replace('#', '');
     const r = parseInt(hex.substr(0, 2), 16);
     const g = parseInt(hex.substr(2, 2), 16);
@@ -142,7 +142,7 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
     }
 
     ctx.restore();
-  };
+  }, [crosshairConfig]);
 
   // Draw main crosshair (hide when hovering on desktop)
   useEffect(() => {
@@ -166,7 +166,7 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
       drawCrosshair(ctx, centerX, centerY);
     }
 
-  }, [crosshairConfig, isMounted, canvasSize, isHovering, isDesktop]);
+  }, [isMounted, canvasSize, isHovering, isDesktop, drawCrosshair]);
 
   // Draw cursor crosshair
   useEffect(() => {
@@ -187,7 +187,7 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
     // Draw crosshair for cursor at full size
     drawCrosshair(ctx, 50, 50, 1);
 
-  }, [crosshairConfig, isMounted, isHovering, isDesktop]);
+  }, [isMounted, isHovering, isDesktop, drawCrosshair]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!isDesktop) return; // Don't track mouse on mobile
@@ -213,7 +213,7 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
     }
   };
 
-  if (!isMounted) {
+if (!isMounted) {
     return (
       <div style={{
         width: '100%',

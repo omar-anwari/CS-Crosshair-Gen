@@ -10,6 +10,7 @@ interface ShareCodeProps {
 const ShareCode: React.FC<ShareCodeProps> = ({ config }) => {
     const [shareCode, setShareCode] = useState('');
     const [copied, setCopied] = useState(false);
+    const [copiedUrl, setCopiedUrl] = useState(false);
 
     useEffect(() => {
         try {
@@ -22,9 +23,15 @@ const ShareCode: React.FC<ShareCodeProps> = ({ config }) => {
     }, [config]);
 
     const handleCopy = () => {
-        navigator.clipboard.writeText(shareCode);
+        navigator.clipboard.writeText(shareCode).catch(() => {});
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
+    };
+
+    const handleCopyUrl = () => {
+        navigator.clipboard.writeText(window.location.href).catch(() => {});
+        setCopiedUrl(true);
+        setTimeout(() => setCopiedUrl(false), 2000);
     };
 
     return (
@@ -56,10 +63,28 @@ const ShareCode: React.FC<ShareCodeProps> = ({ config }) => {
                     fontSize: '13px',
                     fontWeight: '500',
                     cursor: 'pointer',
+                    transition: 'background 0.2s',
+                    marginBottom: '8px'
+                }}
+            >
+                {copied ? 'Copied!' : 'Copy Share Code'}
+            </button>
+            <button
+                onClick={handleCopyUrl}
+                style={{
+                    width: '100%',
+                    padding: '10px',
+                    background: copiedUrl ? '#10b981' : '#1e1e2e',
+                    color: copiedUrl ? '#ffffff' : '#a78bfa',
+                    border: '1px solid rgba(139, 92, 246, 0.3)',
+                    borderRadius: '6px',
+                    fontSize: '13px',
+                    fontWeight: '500',
+                    cursor: 'pointer',
                     transition: 'background 0.2s'
                 }}
             >
-                {copied ? 'Copied!' : 'Copy'}
+                {copiedUrl ? 'Copied!' : 'Copy URL'}
             </button>
         </div>
     );

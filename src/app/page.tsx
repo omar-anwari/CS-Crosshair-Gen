@@ -8,6 +8,7 @@ import ShareCode from '../components/ShareCode';
 import ConsoleCommands from '../components/ConsoleCommands';
 import ProCrosshairs from '../components/ProCrosshairs';
 import { CrosshairConfig } from '../types/crosshair';
+import CrosshairHistory from '../components/CrosshairHistory';
 
 const Page = () => {
     // Initialize with a proper default config
@@ -26,6 +27,7 @@ const Page = () => {
     const [background, setBackground] = useState(BACKGROUNDS[0].path);
     const [isDesktop, setIsDesktop] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
+    const [history, setHistory] = useState<CrosshairConfig[]>([]);
 
     // Check if we're on desktop or mobile
     useEffect(() => {
@@ -39,12 +41,54 @@ const Page = () => {
         return () => window.removeEventListener('resize', checkScreenSize);
     }, []);
 
-    const handleConfigChange = (newConfig: CrosshairConfig) => {
-        setCrosshairConfig(newConfig);
+    // Load history from localStorage and decode config from URL on mount
+    useEffect(() => {
+        const stored = localStorage.getItem('crosshair-history');
+        if (stored) {
+            try { setHistory(JSON.parse(stored)); } catch {}
+        }
+        try {
+            const params = new URLSearchParams(window.location.search);
+            const encoded = params.get('c');
+            if (encoded) setCrosshairConfig(JSON.parse(atob(encoded)));
+        } catch {}
+    }, []);
+
+    // Sync crosshair config to URL
+    useEffect(() => {
+        const encoded = btoa(JSON.stringify(crosshairConfig));
+        const url = new URL(window.location.href);
+        url.searchParams.set('c', encoded);
+        window.history.replaceState(null, '', url.toString());
+    }, [crosshairConfig]);
+
+    const saveToHistory = (config: CrosshairConfig) => {
+        setHistory(prev => {
+            const next = [config, ...prev.filter(h => JSON.stringify(h) !== JSON.stringify(config))].slice(0, 8);
+            localStorage.setItem('crosshair-history', JSON.stringify(next));
+            return next;
+        });
     };
 
     const handleCodeParsed = (parsedConfig: CrosshairConfig) => {
+        saveToHistory(parsedConfig);
         setCrosshairConfig(parsedConfig);
+    };
+
+    const handleRandomize = () => {
+        const colors = ['#00ff00', '#ffff00', '#00ffff', '#ff00ff', '#ffffff', '#ff0000'];
+        const shapes: CrosshairConfig['shape'][] = ['classic static', 'classic', 't'];
+        setCrosshairConfig({
+            color: colors[Math.floor(Math.random() * colors.length)],
+            size: Math.round((Math.random() * 5 + 1) * 2) / 2,
+            thickness: Math.round((Math.random() * 1.5 + 0.5) * 10) / 10,
+            gap: Math.round((Math.random() * 6 - 3) * 2) / 2,
+            outline: Math.random() > 0.5,
+            outlineThickness: Math.round((Math.random() * 2 + 0.5) * 2) / 2,
+            centerDot: Math.random() > 0.5,
+            shape: shapes[Math.floor(Math.random() * shapes.length)],
+            alpha: Math.round(Math.random() * 55 + 200)
+        });
     };
 
     return (
@@ -140,6 +184,37 @@ const Page = () => {
                             justifyContent: isMobile ? 'stretch' : 'flex-end',
                             flexWrap: 'wrap'
                         }}>
+
+                            {/* Randomize Button */}
+                            <button
+                                onClick={handleRandomize}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    padding: isMobile ? '10px 16px' : '10px 18px',
+                                    background: '#1e1e2e',
+                                    border: '1px solid rgba(139, 92, 246, 0.3)',
+                                    borderRadius: '8px',
+                                    color: '#a78bfa',
+                                    fontSize: isMobile ? '13px' : '14px',
+                                    fontWeight: '600',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s',
+                                    flex: isMobile ? '1' : 'none',
+                                    justifyContent: 'center'
+                                }}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.borderColor = '#8b5cf6';
+                                    e.currentTarget.style.color = '#c4b5fd';
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.borderColor = 'rgba(139, 92, 246, 0.3)';
+                                    e.currentTarget.style.color = '#a78bfa';
+                                }}
+                            >
+                                <span>Randomize</span>
+                            </button>
 
                             {/* GitHub Button */}
                             <button
@@ -311,7 +386,7 @@ const Page = () => {
                             </h2>
                             <CrosshairControls 
                                 config={crosshairConfig}
-                                onConfigChange={handleConfigChange}
+                                onConfigChange={setCrosshairConfig}
                             />
                         </div>
 
@@ -353,6 +428,33 @@ const Page = () => {
                                 SHARE CODE
                             </h2>
                             <ShareCode config={crosshairConfig} />
+                        </div>
+
+                        {/* History Section */}
+                        <div style={{
+                            background: '#16161f',
+                            borderRadius: '8px',
+                            padding: isMobile ? '16px' : '20px',
+                            border: '1px solid rgba(139, 92, 246, 0.1)'
+                        }}>
+                            <h2 style={{
+                                fontSize: '11px',
+                                fontWeight: '600',
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.05em',
+                                color: '#6b6b80',
+                                marginBottom: '16px'
+                            }}>
+                                HISTORY
+                            </h2>
+                            <CrosshairHistory
+                                history={history}
+                                onSelect={setCrosshairConfig}
+                                onClear={() => {
+                                    setHistory([]);
+                                    localStorage.removeItem('crosshair-history');
+                                }}
+                            />
                         </div>
 
                         {/* Console Commands for Mobile */}

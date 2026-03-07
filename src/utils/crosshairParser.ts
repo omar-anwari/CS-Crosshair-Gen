@@ -146,19 +146,10 @@ export function decodeCrosshairShareCode(shareCode: string): Crosshair {
         minDistance: 0
     };
     
-    console.log('Decoded crosshair:', {
-        gap: crosshair.gap,
-        fixedCrosshairGap: crosshair.fixedCrosshairGap,
-        size: crosshair.length,
-        thickness: crosshair.thickness,
-        style: crosshair.style,
-        centerDot: crosshair.centerDotEnabled
-    });
-    
     return crosshair;
 }
 
-export function encodeCrosshair(crosshair: any): string {
+export function encodeCrosshair(crosshair: Crosshair): string {
     const bytes: number[] = [0, 1]; // Checksum placeholder and version
     
     // Encode gap
