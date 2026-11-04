@@ -9,7 +9,6 @@ interface ConsoleCommandsProps {
 
 const ConsoleCommands: React.FC<ConsoleCommandsProps> = ({ config }) => {
     const [copied, setCopied] = useState(false);
-    const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
     const commands = useMemo(() => toConsoleCommands(config), [config]);
 
@@ -40,30 +39,11 @@ const ConsoleCommands: React.FC<ConsoleCommandsProps> = ({ config }) => {
                 {commands.map((cmd, index) => (
                     <div
                         key={index}
-                        style={{
-                            color: '#e4e4e7',
-                            marginBottom: '6px',
-                            padding: '4px 8px',
-                            borderRadius: '4px',
-                            background: hoveredIndex === index ? 'rgba(139, 92, 246, 0.15)' : 'rgba(139, 92, 246, 0.05)',
-                            cursor: 'pointer',
-                            transition: 'all 0.2s',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center'
-                        }}
+                        className="group mb-1.5 flex cursor-pointer items-center justify-between rounded px-2 py-1 text-[#e4e4e7] transition-all duration-200 bg-[rgba(139,92,246,0.05)] hover:bg-[rgba(139,92,246,0.15)]"
                         onClick={() => handleCopyCommand(cmd)}
-                        onMouseEnter={() => setHoveredIndex(index)}
-                        onMouseLeave={() => setHoveredIndex(null)}
                     >
                         <span>{cmd}</span>
-                        <span style={{
-                            fontSize: '10px',
-                            color: '#6b6b80',
-                            marginLeft: '8px',
-                            opacity: hoveredIndex === index ? 1 : 0,
-                            transition: 'opacity 0.15s'
-                        }}>
+                        <span className="ml-2 text-[10px] text-[#6b6b80] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
                             copy
                         </span>
                     </div>

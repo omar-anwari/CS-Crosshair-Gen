@@ -65,23 +65,7 @@ const ProCrosshairs: React.FC<ProCrosshairsProps> = ({ onSelectCrosshair }) => {
                 placeholder="Search players, teams, or roles..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    background: '#0a0a0f',
-                    border: '1px solid #2a2a3a',
-                    borderRadius: '4px',
-                    color: '#ffffff',
-                    fontSize: '14px',
-                    marginBottom: '16px',
-                    outline: 'none'
-                }}
-                onFocus={(e) => {
-                    e.target.style.borderColor = '#8b5cf6';
-                }}
-                onBlur={(e) => {
-                    e.target.style.borderColor = '#2a2a3a';
-                }}
+                className="mb-4 w-full rounded border border-[#2a2a3a] bg-[#0a0a0f] px-3 py-2.5 text-sm text-white outline-none focus:border-[#8b5cf6] focus:outline-none"
             />
 
             {/* Pro Crosshairs Grid */}
@@ -97,33 +81,11 @@ const ProCrosshairs: React.FC<ProCrosshairsProps> = ({ onSelectCrosshair }) => {
                     <div
                         key={pro.name}
                         onClick={() => handleSelect(pro)}
-                        style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            padding: '12px',
-                            background: selectedPlayer === pro.name ? '#1a1a2a' : '#0a0a0f',
-                            border: `1px solid ${selectedPlayer === pro.name ? '#8b5cf6' : '#2a2a3a'}`,
-                            borderRadius: '8px',
-                            cursor: 'pointer',
-                            transition: 'all 0.2s ease',
-                            gap: '8px',
-                            position: 'relative'
-                        }}
-                        onMouseEnter={(e) => {
-                            if (selectedPlayer !== pro.name) {
-                                e.currentTarget.style.background = '#1a1a2a';
-                                e.currentTarget.style.borderColor = '#3a3a4a';
-                                e.currentTarget.style.transform = 'translateY(-2px)';
-                            }
-                        }}
-                        onMouseLeave={(e) => {
-                            if (selectedPlayer !== pro.name) {
-                                e.currentTarget.style.background = '#0a0a0f';
-                                e.currentTarget.style.borderColor = '#2a2a3a';
-                                e.currentTarget.style.transform = 'translateY(0)';
-                            }
-                        }}
+                        className={`relative flex cursor-pointer flex-col items-center gap-2 rounded-lg border p-3 transition-all duration-200 ${
+                            selectedPlayer === pro.name
+                                ? 'border-[#8b5cf6] bg-[#1a1a2a]'
+                                : 'border-[#2a2a3a] bg-[#0a0a0f] hover:-translate-y-0.5 hover:border-[#3a3a4a] hover:bg-[#1a1a2a]'
+                        }`}
                     >
                         {/* Selected indicator */}
                         {selectedPlayer === pro.name && (
@@ -176,28 +138,11 @@ const ProCrosshairs: React.FC<ProCrosshairsProps> = ({ onSelectCrosshair }) => {
                         {/* Copy Button */}
                         <button
                             onClick={(e) => handleCopyCode(pro.cs2Code, pro.name, e)}
-                            style={{
-                                padding: '4px 8px',
-                                background: copiedCode === pro.name ? 'rgba(34, 197, 94, 0.1)' : 'rgba(139, 92, 246, 0.1)',
-                                border: `1px solid ${copiedCode === pro.name ? 'rgba(34, 197, 94, 0.2)' : 'rgba(139, 92, 246, 0.2)'}`,
-                                borderRadius: '4px',
-                                color: copiedCode === pro.name ? '#22c55e' : '#8b5cf6',
-                                fontSize: '10px',
-                                cursor: 'pointer',
-                                transition: 'all 0.2s ease',
-                                width: '100%',
-                                fontWeight: '500'
-                            }}
-                            onMouseEnter={(e) => {
-                                if (copiedCode !== pro.name) {
-                                    e.currentTarget.style.background = 'rgba(139, 92, 246, 0.2)';
-                                }
-                            }}
-                            onMouseLeave={(e) => {
-                                if (copiedCode !== pro.name) {
-                                    e.currentTarget.style.background = 'rgba(139, 92, 246, 0.1)';
-                                }
-                            }}
+                            className={`w-full cursor-pointer rounded border px-2 py-1 text-[10px] font-medium transition-all duration-200 ${
+                                copiedCode === pro.name
+                                    ? 'border-[rgba(34,197,94,0.2)] bg-[rgba(34,197,94,0.1)] text-[#22c55e]'
+                                    : 'border-[rgba(139,92,246,0.2)] bg-[rgba(139,92,246,0.1)] text-[#8b5cf6] hover:bg-[rgba(139,92,246,0.2)]'
+                            }`}
                         >
                             {copiedCode === pro.name ? '✓ Copied!' : 'Copy Code'}
                         </button>

@@ -19,7 +19,7 @@ export function groupByAlpha(prims: Primitive[]): [number, Primitive[]][] {
     return Array.from(groups.entries());
 }
 
-export interface CrosshairGeometry {
+interface CrosshairGeometry {
     outlines: Primitive[];
     fills: Primitive[];
 }

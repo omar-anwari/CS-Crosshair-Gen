@@ -47,44 +47,11 @@ const CodeParser: React.FC<CodeParserProps> = ({ onConfigParsed }) => {
                     onChange={(e) => setShareCode(e.target.value)}
                     onKeyDown={handleKeyPress}
                     placeholder="CS... or CSGO-xxxxx-xxxxx-..."
-                    style={{
-                        flex: 1,
-                        padding: '10px 12px',
-                        background: '#1e1e2e',
-                        border: '1px solid rgba(139, 92, 246, 0.2)',
-                        borderRadius: '6px',
-                        color: '#e4e4e7',
-                        fontSize: '14px',
-                        fontFamily: 'monospace',
-                        outline: 'none',
-                        transition: 'border-color 0.2s'
-                    }}
-                    onFocus={(e) => {
-                        e.currentTarget.style.borderColor = 'rgba(139, 92, 246, 0.5)';
-                    }}
-                    onBlur={(e) => {
-                        e.currentTarget.style.borderColor = 'rgba(139, 92, 246, 0.2)';
-                    }}
+                    className="min-w-0 flex-1 rounded-md border border-[rgba(139,92,246,0.2)] bg-[#1e1e2e] px-3 py-2.5 font-mono text-sm text-[#e4e4e7] outline-none transition-colors duration-200 focus:border-[rgba(139,92,246,0.5)] focus:outline-none"
                 />
                 <button
                     onClick={handleParse}
-                    style={{
-                        padding: '10px 20px',
-                        background: '#8b5cf6',
-                        color: '#ffffff',
-                        border: 'none',
-                        borderRadius: '6px',
-                        fontSize: '14px',
-                        fontWeight: '500',
-                        cursor: 'pointer',
-                        transition: 'background 0.2s'
-                    }}
-                    onMouseEnter={(e) => {
-                        e.currentTarget.style.background = '#7c3aed';
-                    }}
-                    onMouseLeave={(e) => {
-                        e.currentTarget.style.background = '#8b5cf6';
-                    }}
+                    className="cursor-pointer rounded-md border-none bg-[#8b5cf6] px-5 py-2.5 text-sm font-medium text-white transition-colors duration-200 hover:bg-[#7c3aed]"
                 >
                     Import
                 </button>

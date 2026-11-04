@@ -26,28 +26,8 @@ const CrosshairHistory: React.FC<CrosshairHistoryProps> = ({ history, onSelect, 
                         key={i}
                         onClick={() => onSelect(config)}
                         title={`${styleLabel(config.style)}${config.tStyleEnabled ? ' (T)' : ''} • length ${config.length}px • ${crosshairColor(config)}`}
-                        style={{
-                            width: '36px',
-                            height: '36px',
-                            borderRadius: '6px',
-                            background: crosshairColor(config),
-                            border: '2px solid rgba(139, 92, 246, 0.3)',
-                            cursor: 'pointer',
-                            position: 'relative',
-                            transition: 'all 0.15s',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = '#8b5cf6';
-                            e.currentTarget.style.transform = 'scale(1.1)';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = 'rgba(139, 92, 246, 0.3)';
-                            e.currentTarget.style.transform = 'scale(1)';
-                        }}
+                        className="relative flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border-2 border-[rgba(139,92,246,0.3)] transition-all duration-150 hover:scale-110 hover:border-[#8b5cf6]"
+                        style={{ background: crosshairColor(config) }}
                     >
                         <div style={{ width: '2px', height: '14px', background: 'rgba(0,0,0,0.4)', position: 'absolute' }} />
                         <div style={{ width: '14px', height: '2px', background: 'rgba(0,0,0,0.4)', position: 'absolute' }} />
@@ -56,18 +36,7 @@ const CrosshairHistory: React.FC<CrosshairHistoryProps> = ({ history, onSelect, 
             </div>
             <button
                 onClick={onClear}
-                style={{
-                    padding: '6px 12px',
-                    background: 'transparent',
-                    border: '1px solid rgba(239, 68, 68, 0.3)',
-                    borderRadius: '6px',
-                    color: '#ef4444',
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                    transition: 'border-color 0.2s'
-                }}
-                onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#ef4444'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'rgba(239, 68, 68, 0.3)'; }}
+                className="cursor-pointer rounded-md border border-[rgba(239,68,68,0.3)] bg-transparent px-3 py-1.5 text-xs text-[#ef4444] transition-colors duration-200 hover:border-[#ef4444]"
             >
                 Clear History
             </button>

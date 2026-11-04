@@ -89,7 +89,6 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
 
   useEffect(() => {
     setIsMounted(true);
-    // Check if desktop on mount
     setIsDesktop(window.innerWidth > 1024);
   }, []);
 
@@ -101,7 +100,6 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
         const height = Math.min(400, width * 0.5);
         setCanvasSize({ width, height });
       }
-      // Update desktop check on resize
       setIsDesktop(window.innerWidth > 1024);
     };
 
@@ -181,13 +179,11 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Set canvas size for cursor
     canvas.width = CURSOR_SIZE;
     canvas.height = CURSOR_SIZE;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     
-    // Draw crosshair for cursor at full size
     drawCrosshair(ctx, CURSOR_SIZE / 2, CURSOR_SIZE / 2, 1);
 
   }, [isMounted, isHovering, isDesktop, drawCrosshair]);
@@ -255,7 +251,6 @@ if (!isMounted) {
         cursor: (isHovering && isDesktop) ? 'none' : 'default'
       }}
     >
-      {/* Background */}
       {background && background !== '/images/dark.svg' && (
         <div style={{
           position: 'absolute',
@@ -268,7 +263,6 @@ if (!isMounted) {
         }} />
       )}
 
-      {/* Main Canvas */}
       <canvas
         ref={canvasRef}
         style={{
@@ -299,7 +293,6 @@ if (!isMounted) {
         />
       )}
 
-      {/* Style indicator */}
       <div style={{
         position: 'absolute',
         top: '12px',

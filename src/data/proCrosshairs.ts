@@ -1,4 +1,4 @@
-export interface ProCrosshair {
+interface ProCrosshair {
     name: string;
     team?: string;
     role?: string;

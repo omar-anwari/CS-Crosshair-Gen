@@ -2,7 +2,6 @@
   "name": "cs2-crosshair-generator",
   "version": "1.0.0",
   "description": "A web application for creating and customizing crosshairs for CS2.",
-  "main": "src/app/page.tsx",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -11,7 +10,6 @@
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.2.1",
-    "autoprefixer": "latest",
     "csgo-sharecode": "^7.0.1",
     "next": "latest",
     "postcss": "^8.5.6",

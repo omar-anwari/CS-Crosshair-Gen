@@ -12,7 +12,7 @@ const CROUCH_FRACTION = 0.34;
 const MOVE_INACCURACY_START = 0.34;
 const MOVE_INACCURACY_FULL = 0.95;
 
-export interface Inputs {
+interface Inputs {
     move: boolean;
     walk: boolean;
     crouch: boolean;
@@ -34,7 +34,7 @@ let shotQueued = false;
 let speed = 0;
 let penalty = 0;
 
-export const weaponById = (id: string): WeaponStats => WEAPONS.find(w => w.id === id) ?? WEAPONS[0];
+const weaponById = (id: string): WeaponStats => WEAPONS.find(w => w.id === id) ?? WEAPONS[0];
 
 const DEFAULT_WEAPON = 'weapon_ak47';
 
@@ -42,7 +42,7 @@ function baseInaccuracy(w: WeaponStats, crouching: boolean) {
     return (crouching ? w.crouch : w.stand) + w.spread;
 }
 
-export function restingSpread(weaponId: string): Spread {
+function restingSpread(weaponId: string): Spread {
     return { move: PX_PER_RADIAN_1080 * baseInaccuracy(weaponById(weaponId), false), shot: 0 };
 }
 
@@ -58,14 +58,14 @@ function emit(next: State) {
     listeners.forEach(l => l());
 }
 
-export function resetSimulation() {
+function resetSimulation() {
     speed = 0;
     penalty = 0;
     shotQueued = false;
     lastShot = -Infinity;
 }
 
-export function stepSimulation(w: WeaponStats, dt: number, now: number): Spread {
+function stepSimulation(w: WeaponStats, dt: number, now: number): Spread {
     const crouching = inputs.crouch;
     const recovery = crouching ? w.recoveryCrouch : w.recoveryStand;
 

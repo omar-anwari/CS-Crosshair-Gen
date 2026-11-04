@@ -456,28 +456,9 @@ const CrosshairControls: React.FC<CrosshairControlsProps> = ({ config, onConfigC
                 onChange={(scopeDotScale) => update({ scopeDotScale })}
             />
 
-            {/* Reset to defaults */}
             <button
                 onClick={() => onConfigChange(DEFAULT_CROSSHAIR)}
-                style={{
-                    width: '100%',
-                    padding: '8px',
-                    background: 'transparent',
-                    border: '1px solid rgba(139, 92, 246, 0.2)',
-                    borderRadius: '6px',
-                    color: '#6b6b80',
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s',
-                }}
-                onMouseEnter={(e) => {
-                    e.currentTarget.style.borderColor = 'rgba(139, 92, 246, 0.4)';
-                    e.currentTarget.style.color = '#a1a1aa';
-                }}
-                onMouseLeave={(e) => {
-                    e.currentTarget.style.borderColor = 'rgba(139, 92, 246, 0.2)';
-                    e.currentTarget.style.color = '#6b6b80';
-                }}
+                className="w-full cursor-pointer rounded-md border border-[rgba(139,92,246,0.2)] bg-transparent p-2 text-xs text-[#6b6b80] transition-all duration-200 hover:border-[rgba(139,92,246,0.4)] hover:text-[#a1a1aa]"
             >
                 Reset to defaults
             </button>

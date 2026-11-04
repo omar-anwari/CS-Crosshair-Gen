@@ -167,7 +167,7 @@ function fromPixelLegacy(c: CrosshairLegacyV3 | CrosshairLegacyV4): CrosshairCon
     };
 }
 
-export function toCs2Crosshair(crosshair: Crosshair): CrosshairConfig {
+function toCs2Crosshair(crosshair: Crosshair): CrosshairConfig {
     switch (crosshair.format) {
         case 'cs2-v1':
             return crosshair;
