@@ -9,20 +9,18 @@ import ConsoleCommands from '../components/ConsoleCommands';
 import ProCrosshairs from '../components/ProCrosshairs';
 import { CrosshairConfig } from '../types/crosshair';
 import CrosshairHistory from '../components/CrosshairHistory';
+import {
+    DEFAULT_CROSSHAIR,
+    OUTLINE_MODES,
+    fromHexColor,
+    toShareCode,
+    tryParseShareCode,
+} from '../utils/crosshairParser';
+
+const HISTORY_KEY = 'crosshair-history-v2';
 
 const Page = () => {
-    // Initialize with a proper default config
-    const [crosshairConfig, setCrosshairConfig] = useState<CrosshairConfig>({
-        color: '#00ff00',
-        size: 2.5,
-        thickness: 0.5,
-        gap: -1,
-        outline: true,
-        outlineThickness: 1,
-        centerDot: false,
-        shape: 'classic static',
-        alpha: 200
-    });
+    const [crosshairConfig, setCrosshairConfig] = useState<CrosshairConfig>(DEFAULT_CROSSHAIR);
 
     const [background, setBackground] = useState(BACKGROUNDS[0].path);
     const [isDesktop, setIsDesktop] = useState(true);
@@ -41,31 +39,32 @@ const Page = () => {
         return () => window.removeEventListener('resize', checkScreenSize);
     }, []);
 
-    // Load history from localStorage and decode config from URL on mount
     useEffect(() => {
-        const stored = localStorage.getItem('crosshair-history');
-        if (stored) {
-            try { setHistory(JSON.parse(stored)); } catch {}
-        }
         try {
-            const params = new URLSearchParams(window.location.search);
-            const encoded = params.get('c');
-            if (encoded) setCrosshairConfig(JSON.parse(atob(encoded)));
+            const stored: unknown = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]');
+            if (Array.isArray(stored)) {
+                setHistory(stored.flatMap(code => {
+                    const config = typeof code === 'string' ? tryParseShareCode(code) : null;
+                    return config ? [config] : [];
+                }));
+            }
         } catch {}
+        const code = new URLSearchParams(window.location.search).get('c');
+        const fromUrl = code ? tryParseShareCode(code) : null;
+        if (fromUrl) setCrosshairConfig(fromUrl);
     }, []);
 
-    // Sync crosshair config to URL
     useEffect(() => {
-        const encoded = btoa(JSON.stringify(crosshairConfig));
         const url = new URL(window.location.href);
-        url.searchParams.set('c', encoded);
+        url.searchParams.set('c', toShareCode(crosshairConfig));
         window.history.replaceState(null, '', url.toString());
     }, [crosshairConfig]);
 
     const saveToHistory = (config: CrosshairConfig) => {
         setHistory(prev => {
-            const next = [config, ...prev.filter(h => JSON.stringify(h) !== JSON.stringify(config))].slice(0, 8);
-            localStorage.setItem('crosshair-history', JSON.stringify(next));
+            const code = toShareCode(config);
+            const next = [config, ...prev.filter(h => toShareCode(h) !== code)].slice(0, 8);
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(next.map(toShareCode)));
             return next;
         });
     };
@@ -77,17 +76,19 @@ const Page = () => {
 
     const handleRandomize = () => {
         const colors = ['#00ff00', '#ffff00', '#00ffff', '#ff00ff', '#ffffff', '#ff0000'];
-        const shapes: CrosshairConfig['shape'][] = ['classic static', 'classic', 't'];
+        const randInt = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
         setCrosshairConfig({
-            color: colors[Math.floor(Math.random() * colors.length)],
-            size: Math.round((Math.random() * 5 + 1) * 2) / 2,
-            thickness: Math.round((Math.random() * 1.5 + 0.5) * 10) / 10,
-            gap: Math.round((Math.random() * 6 - 3) * 2) / 2,
-            outline: Math.random() > 0.5,
-            outlineThickness: Math.round((Math.random() * 2 + 0.5) * 2) / 2,
-            centerDot: Math.random() > 0.5,
-            shape: shapes[Math.floor(Math.random() * shapes.length)],
-            alpha: Math.round(Math.random() * 55 + 200)
+            ...DEFAULT_CROSSHAIR,
+            ...fromHexColor(colors[randInt(0, colors.length - 1)]),
+            style: [4, 4, 2, 3, 8, 9][randInt(0, 5)],
+            splitSizeRatio: Math.round(Math.random() * 60 + 20) / 100,
+            tStyleEnabled: Math.random() > 0.8,
+            length: randInt(2, 14),
+            thickness: randInt(1, 4),
+            gap: randInt(-2, 8),
+            outlineMode: Math.random() > 0.5 ? OUTLINE_MODES.FULL : OUTLINE_MODES.NONE,
+            centerDotEnabled: Math.random() > 0.5,
+            alpha: randInt(200, 255)
         });
     };
 

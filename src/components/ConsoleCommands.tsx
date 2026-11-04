@@ -1,26 +1,17 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import { CrosshairConfig } from '../types/crosshair';
-import { convertFromUIConfig, generateConsoleCommands } from '../utils/crosshairParser';
+import { toConsoleCommands } from '../utils/crosshairParser';
 
 interface ConsoleCommandsProps {
     config: CrosshairConfig;
 }
 
 const ConsoleCommands: React.FC<ConsoleCommandsProps> = ({ config }) => {
-    const [commands, setCommands] = useState<string[]>([]);
     const [copied, setCopied] = useState(false);
     const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
-    useEffect(() => {
-        try {
-            const crosshair = convertFromUIConfig(config);
-            const cmds = generateConsoleCommands(crosshair);
-            setCommands(cmds);
-        } catch (err) {
-            setCommands([]);
-        }
-    }, [config]);
+    const commands = useMemo(() => toConsoleCommands(config), [config]);
 
     const handleCopyAll = () => {
         const allCommands = commands.join('\n');

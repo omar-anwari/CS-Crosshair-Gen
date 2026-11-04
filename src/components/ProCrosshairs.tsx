@@ -1,8 +1,16 @@
 'use client';
 import React, { useState } from 'react';
 import { CrosshairConfig } from '../types/crosshair';
-import { proCrosshairs, ProCrosshair } from '../data/proCrosshairs';
-import { parseCS2Code } from '../utils/crosshairParser';
+import { proCrosshairs } from '../data/proCrosshairs';
+import { toShareCode, tryParseShareCode } from '../utils/crosshairParser';
+import CrosshairSvg from './CrosshairSvg';
+
+const decodedPros = proCrosshairs.flatMap(pro => {
+    const config = tryParseShareCode(pro.code);
+    return config ? [{ ...pro, config, cs2Code: toShareCode(config) }] : [];
+});
+
+type DecodedPro = (typeof decodedPros)[number];
 
 interface ProCrosshairsProps {
     onSelectCrosshair: (config: CrosshairConfig) => void;
@@ -13,18 +21,15 @@ const ProCrosshairs: React.FC<ProCrosshairsProps> = ({ onSelectCrosshair }) => {
     const [searchTerm, setSearchTerm] = useState('');
     const [copiedCode, setCopiedCode] = useState<string>('');
 
-    const filteredCrosshairs = proCrosshairs.filter(pro =>
+    const filteredCrosshairs = decodedPros.filter(pro =>
         pro.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         pro.team?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         pro.role?.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
-    const handleSelect = (pro: ProCrosshair) => {
+    const handleSelect = (pro: DecodedPro) => {
         setSelectedPlayer(pro.name);
-        const config = parseCS2Code(pro.code);
-        if (config) {
-            onSelectCrosshair(config);
-        }
+        onSelectCrosshair(pro.config);
     };
 
     const handleCopyCode = (code: string, playerName: string, e: React.MouseEvent) => {
@@ -34,25 +39,8 @@ const ProCrosshairs: React.FC<ProCrosshairsProps> = ({ onSelectCrosshair }) => {
         setTimeout(() => setCopiedCode(''), 2000);
     };
 
-    // Enhanced crosshair preview renderer
-    const renderCrosshairPreview = (code: string) => {
-        const config = parseCS2Code(code);
-        if (!config) return null;
-
-        // Scale for preview
-        const scale = 1;
+    const renderCrosshairPreview = (config: CrosshairConfig) => {
         const containerSize = 50;
-        const center = containerSize / 2;
-        
-        // Calculate pixel sizes
-        const gapPixels = Math.max(0, config.gap * scale);
-        const sizePixels = config.size * 3 * scale;
-        const thicknessPixels = Math.max(1, config.thickness * 2 * scale);
-        const outlinePixels = config.outline ? Math.max(1, config.outlineThickness * scale) : 0;
-        const dotSize = 2;
-
-        // Calculate if crosshair lines should be visible
-        const showLines = gapPixels < sizePixels;
 
         return (
             <div style={{
@@ -60,126 +48,11 @@ const ProCrosshairs: React.FC<ProCrosshairsProps> = ({ onSelectCrosshair }) => {
                 height: `${containerSize}px`,
                 background: 'radial-gradient(circle, #2a2a3a 0%, #1a1a2a 100%)',
                 borderRadius: '4px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
                 position: 'relative',
                 overflow: 'hidden',
                 border: '1px solid #2a2a3a'
             }}>
-                <svg 
-                    width={containerSize} 
-                    height={containerSize}
-                    style={{ position: 'absolute', top: 0, left: 0 }}
-                >
-                    {/* Render outline if enabled */}
-                    {config.outline && showLines && (
-                        <g>
-                            {/* Top line outline */}
-                            <rect
-                                x={center - (thicknessPixels / 2) - outlinePixels}
-                                y={center - sizePixels - gapPixels - outlinePixels}
-                                width={thicknessPixels + outlinePixels * 2}
-                                height={sizePixels + outlinePixels}
-                                fill="black"
-                                opacity={config.alpha / 255}
-                            />
-                            {/* Bottom line outline */}
-                            <rect
-                                x={center - (thicknessPixels / 2) - outlinePixels}
-                                y={center + gapPixels}
-                                width={thicknessPixels + outlinePixels * 2}
-                                height={sizePixels + outlinePixels}
-                                fill="black"
-                                opacity={config.alpha / 255}
-                            />
-                            {/* Left line outline */}
-                            <rect
-                                x={center - sizePixels - gapPixels - outlinePixels}
-                                y={center - (thicknessPixels / 2) - outlinePixels}
-                                width={sizePixels + outlinePixels}
-                                height={thicknessPixels + outlinePixels * 2}
-                                fill="black"
-                                opacity={config.alpha / 255}
-                            />
-                            {/* Right line outline */}
-                            <rect
-                                x={center + gapPixels}
-                                y={center - (thicknessPixels / 2) - outlinePixels}
-                                width={sizePixels + outlinePixels}
-                                height={thicknessPixels + outlinePixels * 2}
-                                fill="black"
-                                opacity={config.alpha / 255}
-                            />
-                        </g>
-                    )}
-
-                    {/* Render crosshair lines */}
-                    {showLines && (
-                        <g>
-                            {/* Top line */}
-                            <rect
-                                x={center - (thicknessPixels / 2)}
-                                y={center - sizePixels - gapPixels}
-                                width={thicknessPixels}
-                                height={sizePixels}
-                                fill={config.color}
-                                opacity={config.alpha / 255}
-                            />
-                            {/* Bottom line */}
-                            <rect
-                                x={center - (thicknessPixels / 2)}
-                                y={center + gapPixels}
-                                width={thicknessPixels}
-                                height={sizePixels}
-                                fill={config.color}
-                                opacity={config.alpha / 255}
-                            />
-                            {/* Left line */}
-                            <rect
-                                x={center - sizePixels - gapPixels}
-                                y={center - (thicknessPixels / 2)}
-                                width={sizePixels}
-                                height={thicknessPixels}
-                                fill={config.color}
-                                opacity={config.alpha / 255}
-                            />
-                            {/* Right line */}
-                            <rect
-                                x={center + gapPixels}
-                                y={center - (thicknessPixels / 2)}
-                                width={sizePixels}
-                                height={thicknessPixels}
-                                fill={config.color}
-                                opacity={config.alpha / 255}
-                            />
-                        </g>
-                    )}
-
-                    {/* Center dot */}
-                    {config.centerDot && (
-                        <>
-                            {/* Dot outline */}
-                            {config.outline && (
-                                <circle
-                                    cx={center}
-                                    cy={center}
-                                    r={dotSize + outlinePixels}
-                                    fill="black"
-                                    opacity={config.alpha / 255}
-                                />
-                            )}
-                            {/* Dot */}
-                            <circle
-                                cx={center}
-                                cy={center}
-                                r={dotSize}
-                                fill={config.color}
-                                opacity={config.alpha / 255}
-                            />
-                        </>
-                    )}
-                </svg>
+                <CrosshairSvg config={config} width={containerSize} height={containerSize} />
             </div>
         );
     };
@@ -267,7 +140,7 @@ const ProCrosshairs: React.FC<ProCrosshairsProps> = ({ onSelectCrosshair }) => {
                         )}
                         
                         {/* Crosshair Preview */}
-                        {renderCrosshairPreview(pro.code)}
+                        {renderCrosshairPreview(pro.config)}
                         
                         {/* Player Info */}
                         <div style={{
@@ -302,7 +175,7 @@ const ProCrosshairs: React.FC<ProCrosshairsProps> = ({ onSelectCrosshair }) => {
 
                         {/* Copy Button */}
                         <button
-                            onClick={(e) => handleCopyCode(pro.code, pro.name, e)}
+                            onClick={(e) => handleCopyCode(pro.cs2Code, pro.name, e)}
                             style={{
                                 padding: '4px 8px',
                                 background: copiedCode === pro.name ? 'rgba(34, 197, 94, 0.1)' : 'rgba(139, 92, 246, 0.1)',

@@ -1,26 +1,17 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import { CrosshairConfig } from '../types/crosshair';
-import { encodeCrosshair, convertFromUIConfig } from '../utils/crosshairParser';
+import { toShareCode } from '../utils/crosshairParser';
 
 interface ShareCodeProps {
     config: CrosshairConfig;
 }
 
 const ShareCode: React.FC<ShareCodeProps> = ({ config }) => {
-    const [shareCode, setShareCode] = useState('');
     const [copied, setCopied] = useState(false);
     const [copiedUrl, setCopiedUrl] = useState(false);
 
-    useEffect(() => {
-        try {
-            const crosshair = convertFromUIConfig(config);
-            const code = encodeCrosshair(crosshair);
-            setShareCode(code);
-        } catch (err) {
-            setShareCode('');
-        }
-    }, [config]);
+    const shareCode = useMemo(() => toShareCode(config), [config]);
 
     const handleCopy = () => {
         navigator.clipboard.writeText(shareCode).catch(() => {});

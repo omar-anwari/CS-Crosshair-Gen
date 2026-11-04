@@ -1,24 +1,130 @@
 'use client';
 import React, { useState, useRef, useEffect } from 'react';
 import { CrosshairConfig } from '../types/crosshair';
+import {
+    DEFAULT_CROSSHAIR,
+    OUTLINE_MODES,
+    PREVIEW_SCREEN_HEIGHT,
+    STYLE_MENU_ORDER,
+    crosshairColor,
+    fromHexColor,
+    isDynamicStyle,
+    outlineColor,
+    styleControls,
+    styleLabel,
+} from '../utils/crosshairParser';
+import CrosshairSvg from './CrosshairSvg';
+import { maxSpreadPx, useDynamicPreview } from '../utils/dynamicSpread';
 
 interface CrosshairControlsProps {
     config: CrosshairConfig;
     onConfigChange: (config: CrosshairConfig) => void;
 }
 
-// Default config to use if none is provided
-const DEFAULT_CONFIG: CrosshairConfig = {
-    color: '#00ff00',
-    size: 2.5,
-    thickness: 0.5,
-    gap: -1,
-    outline: true,
-    outlineThickness: 1,
-    centerDot: false,
-    shape: 'classic',
-    alpha: 200
+const labelStyle: React.CSSProperties = {
+    display: 'block',
+    fontSize: '12px',
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: '0.05em',
+    color: '#a1a1aa',
 };
+
+const valueStyle: React.CSSProperties = {
+    fontSize: '14px',
+    fontWeight: '600',
+    color: '#8b5cf6',
+};
+
+const segmentButtonStyle = (active: boolean): React.CSSProperties => ({
+    padding: '12px 8px',
+    borderRadius: '8px',
+    fontSize: '13px',
+    fontWeight: '500',
+    transition: 'all 0.2s',
+    cursor: 'pointer',
+    background: active ? '#8b5cf6' : '#1e1e2e',
+    color: active ? '#ffffff' : '#a1a1aa',
+    border: 'none',
+});
+
+const Slider: React.FC<{
+    label: string;
+    value: number;
+    display?: string;
+    min: number;
+    max: number;
+    step?: number;
+    onChange: (value: number) => void;
+}> = ({ label, value, display, min, max, step = 1, onChange }) => (
+    <div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+            <label style={labelStyle}>{label}</label>
+            <span style={valueStyle}>{display ?? value}</span>
+        </div>
+        <input
+            type="range"
+            min={min}
+            max={max}
+            step={step}
+            value={value}
+            onChange={(e) => onChange(parseFloat(e.target.value))}
+            style={{ width: '100%' }}
+        />
+    </div>
+);
+
+const Toggle: React.FC<{ label: string; checked: boolean; onChange: (checked: boolean) => void }> = ({
+    label,
+    checked,
+    onChange,
+}) => (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 0' }}>
+        <label style={{ fontSize: '14px', fontWeight: '500', color: '#e4e4e7' }}>{label}</label>
+        <button
+            onClick={() => onChange(!checked)}
+            aria-pressed={checked}
+            style={{
+                width: '48px',
+                height: '26px',
+                borderRadius: '13px',
+                background: checked ? '#8b5cf6' : '#27272a',
+                border: 'none',
+                cursor: 'pointer',
+                position: 'relative',
+                transition: 'background 0.3s',
+            }}
+        >
+            <div style={{
+                position: 'absolute',
+                top: '3px',
+                left: checked ? '25px' : '3px',
+                width: '20px',
+                height: '20px',
+                borderRadius: '50%',
+                background: '#ffffff',
+                transition: 'left 0.3s',
+            }} />
+        </button>
+    </div>
+);
+
+const COLORS = [
+    { hex: '#00ff00', name: 'Green' },
+    { hex: '#ffff00', name: 'Yellow' },
+    { hex: '#00ffff', name: 'Cyan' },
+    { hex: '#ff00ff', name: 'Magenta' },
+    { hex: '#ffffff', name: 'White' },
+    { hex: '#ff0000', name: 'Red' },
+    { hex: '#0000ff', name: 'Blue' },
+    { hex: '#ffa500', name: 'Orange' },
+];
+
+const OUTLINE_OPTIONS = [
+    { value: OUTLINE_MODES.NONE, label: 'Off' },
+    { value: OUTLINE_MODES.FULL, label: 'Full' },
+    { value: OUTLINE_MODES.HALF, label: 'Half' },
+];
 
 const CrosshairControls: React.FC<CrosshairControlsProps> = ({ config, onConfigChange }) => {
     const [showColorPicker, setShowColorPicker] = useState(false);
@@ -34,201 +140,40 @@ const CrosshairControls: React.FC<CrosshairControlsProps> = ({ config, onConfigC
         document.addEventListener('mousedown', handleClickOutside);
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [showColorPicker]);
-    
-    // Use default config if config is undefined
-    const safeConfig = config || DEFAULT_CONFIG;
 
-    const handleChange = (key: keyof CrosshairConfig, value: any) => {
-        onConfigChange({
-            ...safeConfig,
-            [key]: value
-        });
-    };
+    const update = (changes: Partial<CrosshairConfig>) => onConfigChange({ ...config, ...changes });
 
-    const colors = [
-        { hex: '#00ff00', name: 'Green' },
-        { hex: '#ffff00', name: 'Yellow' },
-        { hex: '#00ffff', name: 'Cyan' },
-        { hex: '#ff00ff', name: 'Magenta' },
-        { hex: '#ffffff', name: 'White' },
-        { hex: '#ff0000', name: 'Red' },
-        { hex: '#0000ff', name: 'Blue' },
-        { hex: '#ffa500', name: 'Orange' }
-    ];
+    const color = crosshairColor(config);
+    const pxUnit = `px @ ${config.screenHeight}p`;
+    const controls = styleControls(config.style);
+    // Moves with the main preview (same weapon and controls).
+    const { weaponId, spread } = useDynamicPreview();
+    const styleOptions = STYLE_MENU_ORDER.includes(config.style) ? STYLE_MENU_ORDER : [...STYLE_MENU_ORDER, config.style];
+    const percent = (v: number) => `${Math.round(v * 100)}%`;
 
-    // Main crosshair preview renderer - matching CrosshairCanvas logic exactly
     const renderCrosshairPreview = () => {
         const containerHeight = 250;
         const containerWidth = 400;
-        const centerX = containerWidth / 2;
-        const centerY = containerHeight / 2;
-        const scale = 3;
-        
-        // Match CrosshairCanvas calculations exactly
-        const thickness = Math.max(1, Math.floor((safeConfig.thickness + 0.2222) / 0.4444) * scale);
-        const length = Math.floor((safeConfig.size + 0.2222) / 0.4445) * scale;
-        
-        const xPos = centerX - Math.floor(thickness / 2);
-        const yPos = centerY - Math.floor(thickness / 2);
-        
-        let gap: number;
-        if (safeConfig.shape === 'classic static') {
-            gap = ((safeConfig.gap < -4 ? -Math.floor(-safeConfig.gap) : Math.floor(safeConfig.gap)) + 4) * scale;
-        } else if (safeConfig.shape === 'classic' || safeConfig.shape === 't') {
-            gap = ((safeConfig.gap < 0 ? -Math.floor(-safeConfig.gap) : Math.floor(safeConfig.gap)) + 4 + 1) * scale;
-        } else {
-            gap = ((safeConfig.gap < -4 ? -Math.floor(-safeConfig.gap) : Math.floor(safeConfig.gap)) + 4) * scale;
-        }
-        
-        const isTStyle = safeConfig.shape === 't';
-        const outlineSize = safeConfig.outline ? Math.max(1, Math.floor(safeConfig.outlineThickness * scale)) : 0;
-        const outlineOffsets = {
-            xy: outlineSize * 0.5,
-            wh: outlineSize * 1
-        };
+        const res = PREVIEW_SCREEN_HEIGHT / (config.screenHeight || PREVIEW_SCREEN_HEIGHT);
+        const widest = isDynamicStyle(config.style) ? maxSpreadPx(weaponId) : 0;
+        const extent = (Math.max(config.gap, 0) + config.length + config.thickness) * res + widest + 2;
+        const fit = (containerHeight / 2 - 10) / extent;
+        const zoom = fit >= 1 ? Math.min(3, Math.floor(fit)) : Math.round(fit * 100) / 100;
 
         return (
-            <div style={{
-                width: '100%',
-                marginBottom: '20px'
-            }}>
+            <div style={{ width: '100%', marginBottom: '20px' }}>
                 <div style={{
                     width: '100%',
                     height: `${containerHeight}px`,
                     background: 'radial-gradient(ellipse at center, rgba(30, 30, 46, 0.8) 0%, rgba(10, 10, 15, 0.95) 100%)',
                     borderRadius: '12px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
                     position: 'relative',
                     border: '1px solid rgba(139, 92, 246, 0.2)',
                     boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3), inset 0 1px 2px rgba(0, 0, 0, 0.2)',
-                    overflow: 'hidden'
+                    overflow: 'hidden',
                 }}>
-                    <svg 
-                        width="100%" 
-                        height={containerHeight}
-                        style={{ position: 'absolute', top: 0, left: 0 }}
-                        viewBox={`0 0 ${containerWidth} ${containerHeight}`}
-                        preserveAspectRatio="xMidYMid meet"
-                    >
-                        {/* Render with exact CrosshairCanvas logic */}
-                        {length > 0 && (
-                            <g>
-                                {/* Draw outlines first if enabled */}
-                                {safeConfig.outline && outlineSize > 0 && (
-                                    <g>
-                                        {/* Right line outline */}
-                                        <rect
-                                            x={xPos + thickness + gap - outlineOffsets.xy}
-                                            y={yPos - outlineOffsets.xy}
-                                            width={length + outlineOffsets.wh}
-                                            height={thickness + outlineOffsets.wh}
-                                            fill="black"
-                                            opacity={safeConfig.alpha / 255}
-                                        />
-                                        {/* Left line outline */}
-                                        <rect
-                                            x={xPos - gap - length - outlineOffsets.xy}
-                                            y={yPos - outlineOffsets.xy}
-                                            width={length + outlineOffsets.wh}
-                                            height={thickness + outlineOffsets.wh}
-                                            fill="black"
-                                            opacity={safeConfig.alpha / 255}
-                                        />
-                                        {/* Top line outline - only if not T-style */}
-                                        {!isTStyle && (
-                                            <rect
-                                                x={xPos - outlineOffsets.xy}
-                                                y={yPos - gap - length - outlineOffsets.xy}
-                                                width={thickness + outlineOffsets.wh}
-                                                height={length + outlineOffsets.wh}
-                                                fill="black"
-                                                opacity={safeConfig.alpha / 255}
-                                            />
-                                        )}
-                                        {/* Bottom line outline */}
-                                        <rect
-                                            x={xPos - outlineOffsets.xy}
-                                            y={yPos + thickness + gap - outlineOffsets.xy}
-                                            width={thickness + outlineOffsets.wh}
-                                            height={length + outlineOffsets.wh}
-                                            fill="black"
-                                            opacity={safeConfig.alpha / 255}
-                                        />
-                                    </g>
-                                )}
+                    <CrosshairSvg config={config} width={containerWidth} height={containerHeight} zoom={zoom} spread={spread} />
 
-                                {/* Draw main crosshair lines */}
-                                {/* Right line */}
-                                <rect
-                                    x={xPos + thickness + gap}
-                                    y={yPos}
-                                    width={length}
-                                    height={thickness}
-                                    fill={safeConfig.color}
-                                    opacity={safeConfig.alpha / 255}
-                                />
-                                {/* Left line */}
-                                <rect
-                                    x={xPos - gap - length}
-                                    y={yPos}
-                                    width={length}
-                                    height={thickness}
-                                    fill={safeConfig.color}
-                                    opacity={safeConfig.alpha / 255}
-                                />
-                                {/* Top line - only if not T-style */}
-                                {!isTStyle && (
-                                    <rect
-                                        x={xPos}
-                                        y={yPos - gap - length}
-                                        width={thickness}
-                                        height={length}
-                                        fill={safeConfig.color}
-                                        opacity={safeConfig.alpha / 255}
-                                    />
-                                )}
-                                {/* Bottom line */}
-                                <rect
-                                    x={xPos}
-                                    y={yPos + thickness + gap}
-                                    width={thickness}
-                                    height={length}
-                                    fill={safeConfig.color}
-                                    opacity={safeConfig.alpha / 255}
-                                />
-                            </g>
-                        )}
-
-                        {/* Center dot */}
-                        {safeConfig.centerDot && (
-                            <g>
-                                {/* Dot outline if outline is enabled */}
-                                {safeConfig.outline && outlineSize > 0 && (
-                                    <rect
-                                        x={xPos - outlineOffsets.xy}
-                                        y={yPos - outlineOffsets.xy}
-                                        width={thickness + outlineOffsets.wh}
-                                        height={thickness + outlineOffsets.wh}
-                                        fill="black"
-                                        opacity={safeConfig.alpha / 255}
-                                    />
-                                )}
-                                {/* Main dot */}
-                                <rect
-                                    x={xPos}
-                                    y={yPos}
-                                    width={thickness}
-                                    height={thickness}
-                                    fill={safeConfig.color}
-                                    opacity={safeConfig.alpha / 255}
-                                />
-                            </g>
-                        )}
-                    </svg>
-                    
-                    {/* Style indicator badge */}
                     <div style={{
                         position: 'absolute',
                         bottom: '8px',
@@ -240,96 +185,46 @@ const CrosshairControls: React.FC<CrosshairControlsProps> = ({ config, onConfigC
                         color: '#a78bfa',
                         fontFamily: 'monospace',
                         fontWeight: '600',
-                        letterSpacing: '0.5px'
+                        letterSpacing: '0.5px',
                     }}>
-                        {safeConfig.shape === 't' ? 'T-STYLE' : safeConfig.shape === 'classic static' ? 'CLASSIC STATIC' : 'CLASSIC'}
+                        {styleLabel(config.style).toUpperCase()}{config.tStyleEnabled && controls.tStyle ? ' · T' : ''}
+                        {` · ${zoom}×`}
                     </div>
-
-                    {/* Grid overlay for better visibility */}
-                    <div style={{
-                        position: 'absolute',
-                        top: '50%',
-                        left: 0,
-                        right: 0,
-                        height: '1px',
-                        background: 'rgba(255, 255, 255, 0.03)',
-                        pointerEvents: 'none'
-                    }} />
-                    <div style={{
-                        position: 'absolute',
-                        left: '50%',
-                        top: 0,
-                        bottom: 0,
-                        width: '1px',
-                        background: 'rgba(255, 255, 255, 0.03)',
-                        pointerEvents: 'none'
-                    }} />
                 </div>
             </div>
         );
     };
 
     return (
-        <div style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '20px'
-        }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             {/* Live Crosshair Preview */}
             <div>
-                <label style={{
-                    display: 'block',
-                    fontSize: '12px',
-                    fontWeight: '600',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                    color: '#a1a1aa',
-                    marginBottom: '12px',
-                    textAlign: 'center'
-                }}>
-                    LIVE PREVIEW
-                </label>
+                <label style={{ ...labelStyle, marginBottom: '12px', textAlign: 'center' }}>LIVE PREVIEW</label>
                 {renderCrosshairPreview()}
             </div>
 
             {/* Color Selection */}
             <div>
-                <label style={{
-                    display: 'block',
-                    fontSize: '12px',
-                    fontWeight: '600',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                    color: '#a1a1aa',
-                    marginBottom: '12px'
-                }}>
-                    COLOR
-                </label>
-                <div style={{ 
-                    display: 'grid', 
-                    gridTemplateColumns: 'repeat(4, 1fr)', 
-                    gap: '8px',
-                    marginBottom: '12px'
-                }}>
-                    {colors.map((color) => (
+                <label style={{ ...labelStyle, marginBottom: '12px' }}>COLOR</label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginBottom: '12px' }}>
+                    {COLORS.map((c) => (
                         <button
-                            key={color.hex}
-                            onClick={() => handleChange('color', color.hex)}
+                            key={c.hex}
+                            onClick={() => update(fromHexColor(c.hex))}
                             style={{
                                 width: '100%',
                                 height: '32px',
                                 borderRadius: '6px',
-                                background: color.hex,
-                                border: safeConfig.color === color.hex ? '2px solid #8b5cf6' : '1px solid rgba(255,255,255,0.2)',
+                                background: c.hex,
+                                border: color === c.hex ? '2px solid #8b5cf6' : '1px solid rgba(255,255,255,0.2)',
                                 cursor: 'pointer',
-                                transition: 'all 0.2s'
+                                transition: 'all 0.2s',
                             }}
-                            title={color.name}
+                            title={c.name}
                         />
                     ))}
                 </div>
-                
-                {/* Custom Color */}
+
                 <div style={{ position: 'relative' }} ref={colorPickerRef}>
                     <div
                         onClick={() => setShowColorPicker(!showColorPicker)}
@@ -341,337 +236,229 @@ const CrosshairControls: React.FC<CrosshairControlsProps> = ({ config, onConfigC
                             background: '#1e1e2e',
                             borderRadius: '6px',
                             cursor: 'pointer',
-                            border: '1px solid rgba(139, 92, 246, 0.2)'
+                            border: '1px solid rgba(139, 92, 246, 0.2)',
                         }}
                     >
                         <div style={{
                             width: '24px',
                             height: '24px',
                             borderRadius: '4px',
-                            background: safeConfig.color,
-                            border: '1px solid rgba(255,255,255,0.2)'
+                            background: color,
+                            border: '1px solid rgba(255,255,255,0.2)',
                         }} />
                         <span style={{ color: '#e4e4e7', fontSize: '14px' }}>
-                            Custom Color: {safeConfig.color.toUpperCase()}
+                            Custom Color: {color.toUpperCase()}
                         </span>
                     </div>
-                    
+
                     {showColorPicker && (
-                        <div style={{
-                            position: 'absolute',
-                            top: '100%',
-                            left: 0,
-                            marginTop: '8px',
-                            zIndex: 10
-                        }}>
+                        <div style={{ position: 'absolute', top: '100%', left: 0, marginTop: '8px', zIndex: 10 }}>
                             <input
                                 type="color"
-                                value={safeConfig.color}
-                                onChange={(e) => handleChange('color', e.target.value)}
-                                style={{
-                                    width: '200px',
-                                    height: '40px',
-                                    border: 'none',
-                                    borderRadius: '8px',
-                                    cursor: 'pointer',
-                                    zIndex: 10
-                                }}
+                                value={color}
+                                onChange={(e) => update(fromHexColor(e.target.value))}
+                                style={{ width: '200px', height: '40px', border: 'none', borderRadius: '8px', cursor: 'pointer' }}
                             />
                         </div>
                     )}
                 </div>
             </div>
 
-            {/* Shape Selection */}
             <div>
-                <label style={{
-                    display: 'block',
-                    fontSize: '12px',
-                    fontWeight: '600',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                    color: '#a1a1aa',
-                    marginBottom: '12px'
-                }}>
-                    STYLE
-                </label>
+                <label style={{ ...labelStyle, marginBottom: '12px' }}>STYLE</label>
+                <select
+                    value={config.style}
+                    onChange={(e) => update({ style: parseInt(e.target.value) })}
+                    style={{
+                        width: '100%',
+                        padding: '10px 12px',
+                        background: '#1e1e2e',
+                        border: '1px solid rgba(139, 92, 246, 0.2)',
+                        borderRadius: '6px',
+                        color: '#e4e4e7',
+                        fontSize: '14px',
+                        cursor: 'pointer',
+                    }}
+                >
+                    {styleOptions.map((style) => (
+                        <option key={style} value={style}>{styleLabel(style)}</option>
+                    ))}
+                </select>
+                {controls.tStyle && (
+                    <Toggle label="T-Style" checked={config.tStyleEnabled} onChange={(tStyleEnabled) => update({ tStyleEnabled })} />
+                )}
+            </div>
+
+            <Slider
+                label="THICKNESS"
+                value={config.thickness}
+                display={`${config.thickness} ${pxUnit}`}
+                min={0}
+                max={32}
+                onChange={(thickness) => update({ thickness })}
+            />
+            {controls.length && (
+                <Slider
+                    label="LENGTH"
+                    value={config.length}
+                    display={`${config.length} ${pxUnit}`}
+                    min={0}
+                    max={255}
+                    onChange={(length) => update({ length })}
+                />
+            )}
+            {controls.gap && (
+                <Slider
+                    label="GAP"
+                    value={config.gap}
+                    display={`${config.gap} ${pxUnit}`}
+                    min={controls.gap.min}
+                    max={controls.gap.max}
+                    onChange={(gap) => update({ gap })}
+                />
+            )}
+            {controls.quadrantSize && (
+                <Slider
+                    label="QUADRANT SIZE"
+                    value={config.splitSizeRatio}
+                    display={percent(config.splitSizeRatio)}
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    onChange={(splitSizeRatio) => update({ splitSizeRatio })}
+                />
+            )}
+            {controls.dynamicSpreadLimit && (
+                <Slider
+                    label="DYNAMIC SPREAD LIMIT"
+                    value={config.dynamicSpreadLimit}
+                    min={0}
+                    max={255}
+                    onChange={(dynamicSpreadLimit) => update({ dynamicSpreadLimit })}
+                />
+            )}
+            {controls.classicSplit && (
+                <>
+                    <Slider
+                        label="SPLIT DISTANCE"
+                        value={config.splitDistance}
+                        min={0}
+                        max={127}
+                        onChange={(splitDistance) => update({ splitDistance })}
+                    />
+                    <Slider
+                        label="INNER SPLIT ALPHA"
+                        value={config.innerSplitAlpha}
+                        display={config.innerSplitAlpha.toFixed(2)}
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        onChange={(innerSplitAlpha) => update({ innerSplitAlpha })}
+                    />
+                    <Slider
+                        label="OUTER SPLIT ALPHA"
+                        value={config.outerSplitAlpha}
+                        display={config.outerSplitAlpha.toFixed(2)}
+                        min={0.3}
+                        max={1}
+                        step={0.01}
+                        onChange={(outerSplitAlpha) => update({ outerSplitAlpha })}
+                    />
+                    <Slider
+                        label="SPLIT SIZE RATIO"
+                        value={config.splitSizeRatio}
+                        display={config.splitSizeRatio.toFixed(2)}
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        onChange={(splitSizeRatio) => update({ splitSizeRatio })}
+                    />
+                </>
+            )}
+            <Slider
+                label="OPACITY"
+                value={config.alpha}
+                display={`${Math.round((config.alpha / 255) * 100)}%`}
+                min={0}
+                max={255}
+                step={5}
+                onChange={(alpha) => update({ alpha })}
+            />
+
+            <div>
+                <label style={{ ...labelStyle, marginBottom: '12px' }}>OUTLINE</label>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                    {['classic static', 'classic', 't-style'].map((shape) => (
+                    {OUTLINE_OPTIONS.map((opt) => (
                         <button
-                            key={shape}
-                            onClick={() => handleChange('shape', shape === 't-style' ? 't' : shape)}
-                            style={{
-                                padding: '12px 16px',
-                                borderRadius: '8px',
-                                fontSize: '14px',
-                                fontWeight: '500',
-                                transition: 'all 0.2s',
-                                cursor: 'pointer',
-                                background: safeConfig.shape === (shape === 't-style' ? 't' : shape) ? '#8b5cf6' : '#1e1e2e',
-                                color: safeConfig.shape === (shape === 't-style' ? 't' : shape) ? '#ffffff' : '#a1a1aa',
-                                border: 'none'
-                            }}
-                            onMouseEnter={(e) => {
-                                if (safeConfig.shape !== (shape === 't-style' ? 't' : shape)) {
-                                    e.currentTarget.style.background = '#27272a';
-                                    e.currentTarget.style.color = '#e4e4e7';
-                                }
-                            }}
-                            onMouseLeave={(e) => {
-                                if (safeConfig.shape !== (shape === 't-style' ? 't' : shape)) {
-                                    e.currentTarget.style.background = '#1e1e2e';
-                                    e.currentTarget.style.color = '#a1a1aa';
-                                }
-                            }}
+                            key={opt.value}
+                            onClick={() => update({ outlineMode: opt.value })}
+                            style={segmentButtonStyle(config.outlineMode === opt.value)}
                         >
-                            {shape.charAt(0).toUpperCase() + shape.slice(1)}
+                            {opt.label}
                         </button>
                     ))}
                 </div>
-            </div>
 
-            {/* Length Slider */}
-            <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <label style={{
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                        color: '#a1a1aa'
-                    }}>
-                        LENGTH
-                    </label>
-                    <span style={{
-                        fontSize: '14px',
-                        fontWeight: '600',
-                        color: '#8b5cf6'
-                    }}>
-                        {safeConfig.size}
-                    </span>
-                </div>
-                <input
-                    type="range"
-                    min="0"
-                    max="10"
-                    step="0.5"
-                    value={safeConfig.size}
-                    onChange={(e) => handleChange('size', parseFloat(e.target.value))}
-                    style={{ width: '100%' }}
-                />
-            </div>
-
-            {/* Thickness Slider */}
-            <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <label style={{
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                        color: '#a1a1aa'
-                    }}>
-                        THICKNESS
-                    </label>
-                    <span style={{
-                        fontSize: '14px',
-                        fontWeight: '600',
-                        color: '#8b5cf6'
-                    }}>
-                        {safeConfig.thickness}
-                    </span>
-                </div>
-                <input
-                    type="range"
-                    min="0.1"
-                    max="6"
-                    step="0.1"
-                    value={safeConfig.thickness}
-                    onChange={(e) => handleChange('thickness', parseFloat(e.target.value))}
-                    style={{ width: '100%' }}
-                />
-            </div>
-
-            {/* Gap Slider */}
-            <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <label style={{
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                        color: '#a1a1aa'
-                    }}>
-                        GAP
-                    </label>
-                    <span style={{
-                        fontSize: '14px',
-                        fontWeight: '600',
-                        color: '#8b5cf6'
-                    }}>
-                        {safeConfig.gap}
-                    </span>
-                </div>
-                <input
-                    type="range"
-                    min="-5"
-                    max="5"
-                    step="0.5"
-                    value={safeConfig.gap}
-                    onChange={(e) => handleChange('gap', parseFloat(e.target.value))}
-                    style={{ width: '100%' }}
-                />
-            </div>
-
-            {/* Alpha Slider */}
-            <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <label style={{
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                        color: '#a1a1aa'
-                    }}>
-                        OPACITY
-                    </label>
-                    <span style={{
-                        fontSize: '14px',
-                        fontWeight: '600',
-                        color: '#8b5cf6'
-                    }}>
-                        {Math.round((safeConfig.alpha / 255) * 100)}%
-                    </span>
-                </div>
-                <input
-                    type="range"
-                    min="0"
-                    max="255"
-                    step="5"
-                    value={safeConfig.alpha}
-                    onChange={(e) => handleChange('alpha', parseInt(e.target.value))}
-                    style={{ width: '100%' }}
-                />
-            </div>
-
-            {/* Outline Toggle */}
-            <div>
-                <div style={{ 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'space-between',
-                    padding: '8px 0'
-                }}>
-                    <label style={{
-                        fontSize: '14px',
-                        fontWeight: '500',
-                        color: '#e4e4e7'
-                    }}>
-                        Outline
-                    </label>
-                    <button
-                        onClick={() => handleChange('outline', !safeConfig.outline)}
-                        style={{
-                            width: '48px',
-                            height: '26px',
-                            borderRadius: '13px',
-                            background: safeConfig.outline ? '#8b5cf6' : '#27272a',
-                            border: 'none',
-                            cursor: 'pointer',
-                            position: 'relative',
-                            transition: 'background 0.3s'
-                        }}
-                    >
-                        <div style={{
-                            position: 'absolute',
-                            top: '3px',
-                            left: safeConfig.outline ? '25px' : '3px',
-                            width: '20px',
-                            height: '20px',
-                            borderRadius: '50%',
-                            background: '#ffffff',
-                            transition: 'left 0.3s'
-                        }} />
-                    </button>
-                </div>
-
-                {/* Outline Thickness Slider - Only show when outline is enabled */}
-                {safeConfig.outline && (
-                    <div style={{ marginTop: '12px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                            <label style={{
-                                fontSize: '12px',
-                                fontWeight: '600',
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.05em',
-                                color: '#a1a1aa'
-                            }}>
-                                OUTLINE THICKNESS
-                            </label>
-                            <span style={{
-                                fontSize: '14px',
-                                fontWeight: '600',
-                                color: '#8b5cf6'
-                            }}>
-                                {safeConfig.outlineThickness}
-                            </span>
+                {config.outlineMode !== OUTLINE_MODES.NONE && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <label style={labelStyle}>OUTLINE COLOR</label>
+                            <input
+                                type="color"
+                                value={outlineColor(config)}
+                                onChange={(e) => {
+                                    const { red, green, blue } = fromHexColor(e.target.value);
+                                    update({ outlineRed: red, outlineGreen: green, outlineBlue: blue });
+                                }}
+                                style={{ width: '48px', height: '28px', border: 'none', background: 'none', cursor: 'pointer' }}
+                            />
                         </div>
-                        <input
-                            type="range"
-                            min="0.5"
-                            max="3"
-                            step="0.5"
-                            value={safeConfig.outlineThickness}
-                            onChange={(e) => handleChange('outlineThickness', parseFloat(e.target.value))}
-                            style={{ width: '100%' }}
+                        <Slider
+                            label="OUTLINE OPACITY"
+                            value={config.outlineAlpha}
+                            display={`${Math.round((config.outlineAlpha / 255) * 100)}%`}
+                            min={0}
+                            max={255}
+                            step={5}
+                            onChange={(outlineAlpha) => update({ outlineAlpha })}
                         />
                     </div>
                 )}
             </div>
 
-            {/* Center Dot Toggle */}
-            <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '8px 0'
-            }}>
-                <label style={{
-                    fontSize: '14px',
-                    fontWeight: '500',
-                    color: '#e4e4e7'
-                }}>
-                    Center Dot
-                </label>
-                <button
-                    onClick={() => handleChange('centerDot', !safeConfig.centerDot)}
-                    style={{
-                        width: '48px',
-                        height: '26px',
-                        borderRadius: '13px',
-                        background: safeConfig.centerDot ? '#8b5cf6' : '#27272a',
-                        border: 'none',
-                        cursor: 'pointer',
-                        position: 'relative',
-                        transition: 'background 0.3s'
-                    }}
-                >
-                    <div style={{
-                        position: 'absolute',
-                        top: '3px',
-                        left: safeConfig.centerDot ? '25px' : '3px',
-                        width: '20px',
-                        height: '20px',
-                        borderRadius: '50%',
-                        background: '#ffffff',
-                        transition: 'left 0.3s'
-                    }} />
-                </button>
+            <div>
+                {controls.centerDot && (
+                    <Toggle
+                        label="Center Dot"
+                        checked={config.centerDotEnabled}
+                        onChange={(centerDotEnabled) => update({ centerDotEnabled })}
+                    />
+                )}
+                <Toggle
+                    label="Follow Recoil"
+                    checked={config.followRecoil}
+                    onChange={(followRecoil) => update({ followRecoil })}
+                />
+                <Toggle
+                    label="Use Crosshair Color for Scope Dot"
+                    checked={config.scopeDotUseCrosshairColor}
+                    onChange={(scopeDotUseCrosshairColor) => update({ scopeDotUseCrosshairColor })}
+                />
             </div>
+
+            <Slider
+                label="SCOPE DOT SCALE"
+                value={config.scopeDotScale}
+                display={config.scopeDotScale.toFixed(2)}
+                min={0.1}
+                max={2}
+                step={0.01}
+                onChange={(scopeDotScale) => update({ scopeDotScale })}
+            />
 
             {/* Reset to defaults */}
             <button
-                onClick={() => onConfigChange(DEFAULT_CONFIG)}
+                onClick={() => onConfigChange(DEFAULT_CROSSHAIR)}
                 style={{
                     width: '100%',
                     padding: '8px',
@@ -681,7 +468,7 @@ const CrosshairControls: React.FC<CrosshairControlsProps> = ({ config, onConfigC
                     color: '#6b6b80',
                     fontSize: '12px',
                     cursor: 'pointer',
-                    transition: 'all 0.2s'
+                    transition: 'all 0.2s',
                 }}
                 onMouseEnter={(e) => {
                     e.currentTarget.style.borderColor = 'rgba(139, 92, 246, 0.4)';

@@ -1,6 +1,6 @@
 'use client';
 import React, { useState } from 'react';
-import { decodeCrosshairShareCode, convertToUIConfig } from '../utils/crosshairParser';
+import { parseShareCode } from '../utils/crosshairParser';
 import { CrosshairConfig } from '../types/crosshair';
 
 interface CodeParserProps {
@@ -23,20 +23,12 @@ const CodeParser: React.FC<CodeParserProps> = ({ onConfigParsed }) => {
                 return;
             }
 
-            // Decode the share code
-            const crosshair = decodeCrosshairShareCode(trimmedCode);
-            
-            // Convert to UI config
-            const uiConfig = convertToUIConfig(crosshair);
-
-            // Pass to parent
-            onConfigParsed(uiConfig);
+            onConfigParsed(parseShareCode(trimmedCode));
             
             setSuccess(true);
             setTimeout(() => setSuccess(false), 2000);
-        } catch (err) {
-            console.error('Parse error:', err);
-            setError('Invalid share code format');
+        } catch {
+            setError('Invalid share code');
         }
     };
 
@@ -54,7 +46,7 @@ const CodeParser: React.FC<CodeParserProps> = ({ onConfigParsed }) => {
                     value={shareCode}
                     onChange={(e) => setShareCode(e.target.value)}
                     onKeyDown={handleKeyPress}
-                    placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"
+                    placeholder="CS... or CSGO-xxxxx-xxxxx-..."
                     style={{
                         flex: 1,
                         padding: '10px 12px',

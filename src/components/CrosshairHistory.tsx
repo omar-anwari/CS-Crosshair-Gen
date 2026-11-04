@@ -1,6 +1,7 @@
 'use client';
 import React from 'react';
 import { CrosshairConfig } from '../types/crosshair';
+import { crosshairColor, styleLabel } from '../utils/crosshairParser';
 
 interface CrosshairHistoryProps {
     history: CrosshairConfig[];
@@ -24,12 +25,12 @@ const CrosshairHistory: React.FC<CrosshairHistoryProps> = ({ history, onSelect, 
                     <button
                         key={i}
                         onClick={() => onSelect(config)}
-                        title={`${config.shape} • size ${config.size} • ${config.color}`}
+                        title={`${styleLabel(config.style)}${config.tStyleEnabled ? ' (T)' : ''} • length ${config.length}px • ${crosshairColor(config)}`}
                         style={{
                             width: '36px',
                             height: '36px',
                             borderRadius: '6px',
-                            background: config.color,
+                            background: crosshairColor(config),
                             border: '2px solid rgba(139, 92, 246, 0.3)',
                             cursor: 'pointer',
                             position: 'relative',

@@ -13,6 +13,7 @@
   "dependencies": {
     "@tailwindcss/postcss": "^4.2.1",
     "autoprefixer": "latest",
+    "csgo-sharecode": "^7.0.1",
     "next": "latest",
     "postcss": "^8.5.6",
     "react": "^19.1.1",

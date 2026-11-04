@@ -1,14 +1,27 @@
 'use client';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CrosshairConfig } from '../types/crosshair';
+import { crosshairColor, isDynamicStyle, outlineColor, styleLabel } from '../utils/crosshairParser';
+import { getCrosshairGeometry, groupByAlpha, Primitive } from '../utils/crosshairGeometry';
+import { fireShot, setDynamicPreview, setInput, setWeapon, useDynamicPreview } from '../utils/dynamicSpread';
+import { WEAPONS } from '../data/weapons';
 
 export const BACKGROUNDS = [
   { name: 'Black', path: '/images/dark.svg' },
   { name: 'White', path: '/images/light.svg' },
   { name: 'Dust 2', path: '/images/dust.jpg' },
   { name: 'Nuke', path: '/images/nuke.jpg' },
-  { name: 'Overpass', path: '/images/overpass.jpg' }
+  { name: 'Overpass', path: '/images/overpass.jpg' },
+  { name: 'Ancient', path: '/images/ancient.webp' },
+  { name: 'Anubis', path: '/images/anubis.webp' },
+  { name: 'Cache', path: '/images/cache.webp' },
+  { name: 'Dust 2 Cat', path: '/images/dust2_cat.webp' },
+  { name: 'Inferno', path: '/images/inferno.webp' },
+  { name: 'Mirage', path: '/images/mirage.webp' },
+  { name: 'Nuke B Site', path: '/images/nuke_b_site.webp' }
 ];
+
+const CURSOR_SIZE = 1088;
 
 interface CrosshairCanvasProps {
   crosshairConfig: CrosshairConfig;
@@ -27,6 +40,52 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [isHovering, setIsHovering] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
+  const layerRef = useRef<HTMLCanvasElement | null>(null);
+  const { enabled: dynamicPreview, spread, weaponId } = useDynamicPreview();
+  const isDynamic = isDynamicStyle(crosshairConfig.style);
+
+  useEffect(() => {
+    setDynamicPreview(isDynamic);
+  }, [isDynamic]);
+
+  useEffect(() => {
+    const onUp = (e: MouseEvent) => { if (e.button === 0) setInput('fire', false); };
+    const onBlur = () => setInput('fire', false);
+    window.addEventListener('mouseup', onUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!dynamicPreview) return;
+    const moveKeys = new Set<string>();
+    const isTyping = (e: KeyboardEvent) =>
+      e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement;
+    const onKey = (down: boolean) => (e: KeyboardEvent) => {
+      if (isTyping(e)) return;
+      const key = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd'].includes(key)) {
+        if (down) moveKeys.add(key); else moveKeys.delete(key);
+        setInput('move', moveKeys.size > 0);
+      } else if (key === 'shift') {
+        setInput('walk', down);
+      } else if (key === 'c') {
+        setInput('crouch', down);
+      }
+    };
+    const onDown = onKey(true);
+    const onUp = onKey(false);
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    return () => {
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+      for (const input of ['move', 'walk', 'crouch'] as const) setInput(input, false);
+    };
+  }, [dynamicPreview]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -51,98 +110,42 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
     return () => window.removeEventListener('resize', updateSize);
   }, [isMounted]);
 
-  // Draw crosshair part
-  const drawCrosshairPart = (
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    outlineOffsets: { xy: number; wh: number },
-    outlineSettings: { enabled: boolean; value: number }
-  ) => {
-    // Draw main part
-    ctx.fillRect(x, y, width, height);
-    
-    // Draw outline if enabled
-    if (outlineSettings.enabled && outlineSettings.value !== 0) {
-      if (outlineSettings.value < 1) {
-        ctx.beginPath();
-        ctx.moveTo(x - outlineOffsets.xy, y + height);
-        ctx.lineTo(x - outlineOffsets.xy, y - outlineOffsets.xy);
-        ctx.lineTo(x + width, y - outlineOffsets.xy);
-        ctx.stroke();
-      } else {
-        ctx.strokeRect(
-          x - outlineOffsets.xy,
-          y - outlineOffsets.xy,
-          width + outlineOffsets.wh,
-          height + outlineOffsets.wh
-        );
+  const drawCrosshair = useCallback((ctx: CanvasRenderingContext2D, centerX: number, centerY: number, zoom: number = 1) => {
+    const { outlines, fills } = getCrosshairGeometry(crosshairConfig, centerX, centerY, zoom, spread);
+    const layer = (layerRef.current ??= document.createElement('canvas'));
+    layer.width = ctx.canvas.width;
+    layer.height = ctx.canvas.height;
+    const lctx = layer.getContext('2d');
+    if (!lctx) return;
+
+    const drawLayer = (prims: Primitive[], color: string, alpha: number) => {
+      if (prims.length === 0) return;
+      lctx.clearRect(0, 0, layer.width, layer.height);
+      lctx.fillStyle = color;
+      lctx.strokeStyle = color;
+      for (const p of prims) {
+        if (p.kind === 'rect') {
+          lctx.fillRect(p.x, p.y, p.w, p.h);
+        } else {
+          lctx.beginPath();
+          lctx.lineWidth = p.width;
+          lctx.arc(p.cx, p.cy, p.r, p.start, p.end);
+          lctx.stroke();
+        }
       }
-    }
-  };
-
-  // Function to draw crosshair on a canvas
-  const drawCrosshair = useCallback((ctx: CanvasRenderingContext2D, centerX: number, centerY: number, scale: number = 1) => {
-    const hex = crosshairConfig.color.replace('#', '');
-    const r = parseInt(hex.substr(0, 2), 16);
-    const g = parseInt(hex.substr(2, 2), 16);
-    const b = parseInt(hex.substr(4, 2), 16);
-    const alpha = crosshairConfig.alpha / 255;
-    
-    ctx.save();
-    ctx.strokeStyle = '#000';
-    ctx.globalAlpha = 0.03;
-
-    const outlineSettings = {
-      enabled: crosshairConfig.outline,
-      value: crosshairConfig.outlineThickness
-    };
-    const outlineSize = Math.max(1, Math.floor(outlineSettings.value * scale));
-    const outlineOffsets = {
-      xy: outlineSize * 0.5,
-      wh: outlineSize * 1
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(layer, 0, 0);
+      ctx.restore();
     };
 
-    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-    ctx.lineWidth = outlineSize;
-    ctx.globalAlpha = alpha;
-
-    const thickness = Math.max(1, Math.floor((crosshairConfig.thickness + 0.2222) / 0.4444) * scale);
-    const length = Math.floor((crosshairConfig.size + 0.2222) / 0.4445) * scale;
-
-    const xPos = centerX - Math.floor(thickness / 2);
-    const yPos = centerY - Math.floor(thickness / 2);
-
-    let gap: number;
-    if (crosshairConfig.shape === 'classic static') {
-      gap = ((crosshairConfig.gap < -4 ? -Math.floor(-crosshairConfig.gap) : Math.floor(crosshairConfig.gap)) + 4) * scale;
-    } else if (crosshairConfig.shape === 'classic' || crosshairConfig.shape === 't') {
-      gap = ((crosshairConfig.gap < 0 ? -Math.floor(-crosshairConfig.gap) : Math.floor(crosshairConfig.gap)) + 4 + 1) * scale;
-    } else {
-      gap = ((crosshairConfig.gap < -4 ? -Math.floor(-crosshairConfig.gap) : Math.floor(crosshairConfig.gap)) + 4) * scale;
+    for (const [alpha, prims] of groupByAlpha(outlines)) {
+      drawLayer(prims, outlineColor(crosshairConfig), (crosshairConfig.outlineAlpha / 255) * alpha);
     }
-
-    const isTStyle = crosshairConfig.shape === 't';
-
-    if (length > 0) {
-      drawCrosshairPart(ctx, xPos + thickness + gap, yPos, length, thickness, outlineOffsets, outlineSettings);
-      drawCrosshairPart(ctx, xPos - gap - length, yPos, length, thickness, outlineOffsets, outlineSettings);
-      
-      if (!isTStyle) {
-        drawCrosshairPart(ctx, xPos, yPos - gap - length, thickness, length, outlineOffsets, outlineSettings);
-      }
-      
-      drawCrosshairPart(ctx, xPos, yPos + thickness + gap, thickness, length, outlineOffsets, outlineSettings);
+    for (const [alpha, prims] of groupByAlpha(fills)) {
+      drawLayer(prims, crosshairColor(crosshairConfig), (crosshairConfig.alpha / 255) * alpha);
     }
-
-    if (crosshairConfig.centerDot) {
-      drawCrosshairPart(ctx, xPos, yPos, thickness, thickness, outlineOffsets, outlineSettings);
-    }
-
-    ctx.restore();
-  }, [crosshairConfig]);
+  }, [crosshairConfig, spread]);
 
   // Draw main crosshair (hide when hovering on desktop)
   useEffect(() => {
@@ -179,13 +182,13 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
     if (!ctx) return;
 
     // Set canvas size for cursor
-    canvas.width = 100;
-    canvas.height = 100;
+    canvas.width = CURSOR_SIZE;
+    canvas.height = CURSOR_SIZE;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     
     // Draw crosshair for cursor at full size
-    drawCrosshair(ctx, 50, 50, 1);
+    drawCrosshair(ctx, CURSOR_SIZE / 2, CURSOR_SIZE / 2, 1);
 
   }, [isMounted, isHovering, isDesktop, drawCrosshair]);
 
@@ -235,6 +238,12 @@ if (!isMounted) {
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onMouseMove={handleMouseMove}
+      onMouseDown={(e) => {
+        // Left click only, right click does nothing.
+        if (!dynamicPreview || e.button !== 0) return;
+        fireShot();
+        setInput('fire', true);
+      }}
       style={{
         width: '100%',
         height: `${canvasSize.height}px`,
@@ -279,10 +288,10 @@ if (!isMounted) {
           ref={cursorCanvasRef}
           style={{
             position: 'absolute',
-            left: mousePos.x - 50,
-            top: mousePos.y - 50,
-            width: '100px',
-            height: '100px',
+            left: mousePos.x - CURSOR_SIZE / 2,
+            top: mousePos.y - CURSOR_SIZE / 2,
+            width: `${CURSOR_SIZE}px`,
+            height: `${CURSOR_SIZE}px`,
             pointerEvents: 'none',
             imageRendering: 'pixelated',
             zIndex: 100
@@ -303,8 +312,33 @@ if (!isMounted) {
         fontFamily: 'monospace',
         pointerEvents: 'none'
       }}>
-        {crosshairConfig.shape === 't' ? 'T-STYLE' : crosshairConfig.shape === 'classic static' ? 'CLASSIC STATIC' : 'CLASSIC'}
+        {styleLabel(crosshairConfig.style).toUpperCase()}{crosshairConfig.tStyleEnabled ? ' · T' : ''}
       </div>
+
+      {isDynamic && (
+        <div
+          onMouseDown={(e) => e.stopPropagation()}
+          style={{ position: 'absolute', bottom: '12px', right: '12px', zIndex: 101 }}
+        >
+        <select
+          value={weaponId}
+          onChange={(e) => { setWeapon(e.target.value); e.currentTarget.blur(); }}
+          title="Weapon used for the dynamic spread"
+          style={{
+            padding: '6px 8px',
+            background: 'rgba(0, 0, 0, 0.7)',
+            border: '1px solid rgba(139, 92, 246, 0.5)',
+            borderRadius: '4px',
+            fontSize: '11px',
+            color: '#fff',
+            fontFamily: 'monospace',
+            cursor: 'pointer'
+          }}
+        >
+          {WEAPONS.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+        </select>
+        </div>
+      )}
 
       {/* Hover indicator - Only show on desktop */}
       {isDesktop && (
@@ -320,7 +354,7 @@ if (!isMounted) {
           fontFamily: 'monospace',
           pointerEvents: 'none'
         }}>
-          Hover to see crosshair
+          {dynamicPreview ? 'WASD run · Shift walk · C crouch · Hold left click to fire' : 'Hover to see crosshair'}
         </div>
       )}
     </div>
