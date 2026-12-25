@@ -1,24 +1,24 @@
 'use client';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CrosshairConfig } from '../types/crosshair';
-import { crosshairColor, isDynamicStyle, outlineColor, styleLabel } from '../utils/crosshairParser';
+import { crosshairColor, isDynamicStyle, outlineColor, styleControls, styleLabel } from '../utils/crosshairParser';
 import { getCrosshairGeometry, groupByAlpha, Primitive } from '../utils/crosshairGeometry';
-import { fireShot, setDynamicPreview, setInput, setWeapon, useDynamicPreview } from '../utils/dynamicSpread';
+import { fireShot, jump, setDynamicPreview, setInput, setWeapon, useDynamicPreview } from '../utils/dynamicSpread';
 import { WEAPONS } from '../data/weapons';
 
-export const BACKGROUNDS = [
+export const BACKGROUNDS: { name: string; path: string; agent?: string }[] = [
   { name: 'Black', path: '/images/dark.svg' },
   { name: 'White', path: '/images/light.svg' },
-  { name: 'Dust 2', path: '/images/dust.jpg' },
-  { name: 'Nuke', path: '/images/nuke.jpg' },
-  { name: 'Overpass', path: '/images/overpass.jpg' },
-  { name: 'Ancient', path: '/images/ancient.webp' },
-  { name: 'Anubis', path: '/images/anubis.webp' },
-  { name: 'Cache', path: '/images/cache.webp' },
-  { name: 'Dust 2 Cat', path: '/images/dust2_cat.webp' },
-  { name: 'Inferno', path: '/images/inferno.webp' },
-  { name: 'Mirage', path: '/images/mirage.webp' },
-  { name: 'Nuke B Site', path: '/images/nuke_b_site.webp' }
+  { name: 'Dust 2', path: '/images/dust.jpg', agent: '/images/dust_agent.webp' },
+  { name: 'Nuke', path: '/images/nuke.jpg', agent: '/images/nuke_agent.webp' },
+  { name: 'Overpass', path: '/images/overpass.jpg', agent: '/images/overpass_agent.webp' },
+  { name: 'Ancient', path: '/images/ancient.webp', agent: '/images/ancient_agent.webp' },
+  { name: 'Anubis', path: '/images/anubis.webp', agent: '/images/anubis_agent.webp' },
+  { name: 'Cache', path: '/images/cache.webp', agent: '/images/cache_agent.webp' },
+  { name: 'Dust 2 Cat', path: '/images/dust2_cat.webp', agent: '/images/dust2_cat_agent.webp' },
+  { name: 'Inferno', path: '/images/inferno.webp', agent: '/images/inferno_agent.webp' },
+  { name: 'Mirage', path: '/images/mirage.webp', agent: '/images/mirage_agent.webp' },
+  { name: 'Nuke B Site', path: '/images/nuke_b_site.webp', agent: '/images/nuke_b_site_agent.webp' }
 ];
 
 const CURSOR_SIZE = 1088;
@@ -40,9 +40,11 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [isHovering, setIsHovering] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
+  const [showAgent, setShowAgent] = useState(true);
   const layerRef = useRef<HTMLCanvasElement | null>(null);
   const { enabled: dynamicPreview, spread, weaponId } = useDynamicPreview();
   const isDynamic = isDynamicStyle(crosshairConfig.style);
+  const agent = BACKGROUNDS.find((bg) => bg.path === background)?.agent;
 
   useEffect(() => {
     setDynamicPreview(isDynamic);
@@ -64,6 +66,11 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
     const moveKeys = new Set<string>();
     const isTyping = (e: KeyboardEvent) =>
       e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement;
+    const canJump = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest('button, a, summary')) return false;
+      const view = containerRef.current?.getBoundingClientRect();
+      return !!view && view.bottom > 0 && view.top < window.innerHeight;
+    };
     const onKey = (down: boolean) => (e: KeyboardEvent) => {
       if (isTyping(e)) return;
       const key = e.key.toLowerCase();
@@ -74,6 +81,9 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
         setInput('walk', down);
       } else if (key === 'c') {
         setInput('crouch', down);
+      } else if (key === ' ' && down && canJump(e)) {
+        e.preventDefault();
+        if (!e.repeat) jump();
       }
     };
     const onDown = onKey(true);
@@ -92,21 +102,22 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
     setIsDesktop(window.innerWidth > 1024);
   }, []);
 
-  // Handle resize and check if desktop
   useEffect(() => {
-    const updateSize = () => {
-      if (containerRef.current) {
-        const width = containerRef.current.offsetWidth;
-        const height = Math.min(400, width * 0.5);
-        setCanvasSize({ width, height });
-      }
-      setIsDesktop(window.innerWidth > 1024);
-    };
+    const container = containerRef.current;
+    if (!container) return;
+    const observer = new ResizeObserver(() => {
+      const { clientWidth: width, clientHeight: height } = container;
+      if (width > 0 && height > 0) setCanvasSize({ width, height });
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
 
-    updateSize();
-    window.addEventListener('resize', updateSize);
-    return () => window.removeEventListener('resize', updateSize);
-  }, [isMounted]);
+  useEffect(() => {
+    const onResize = () => setIsDesktop(window.innerWidth > 1024);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   const drawCrosshair = useCallback((ctx: CanvasRenderingContext2D, centerX: number, centerY: number, zoom: number = 1) => {
     const { outlines, fills } = getCrosshairGeometry(crosshairConfig, centerX, centerY, zoom, spread);
@@ -120,15 +131,11 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
       if (prims.length === 0) return;
       lctx.clearRect(0, 0, layer.width, layer.height);
       lctx.fillStyle = color;
-      lctx.strokeStyle = color;
       for (const p of prims) {
         if (p.kind === 'rect') {
           lctx.fillRect(p.x, p.y, p.w, p.h);
         } else {
-          lctx.beginPath();
-          lctx.lineWidth = p.width;
-          lctx.arc(p.cx, p.cy, p.r, p.start, p.end);
-          lctx.stroke();
+          lctx.fill(new Path2D(p.d), 'evenodd');
         }
       }
       ctx.save();
@@ -145,7 +152,6 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
     }
   }, [crosshairConfig, spread]);
 
-  // Draw main crosshair (hide when hovering on desktop)
   useEffect(() => {
     if (!isMounted) return;
 
@@ -160,7 +166,6 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     
-    // Only draw center crosshair if not hovering (or if on mobile)
     if (!isHovering || !isDesktop) {
       const centerX = canvas.width / 2;
       const centerY = canvas.height / 2;
@@ -169,7 +174,6 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
 
   }, [isMounted, canvasSize, isHovering, isDesktop, drawCrosshair]);
 
-  // Draw cursor crosshair
   useEffect(() => {
     if (!isMounted || !isHovering || !isDesktop) return;
 
@@ -189,13 +193,13 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
   }, [isMounted, isHovering, isDesktop, drawCrosshair]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isDesktop) return; // Don't track mouse on mobile
+    if (!isDesktop) return;
     
     const rect = containerRef.current?.getBoundingClientRect();
     if (rect) {
       setMousePos({
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top
+        x: e.clientX - rect.left - containerRef.current!.clientLeft,
+        y: e.clientY - rect.top - containerRef.current!.clientTop
       });
     }
   };
@@ -212,143 +216,72 @@ const CrosshairCanvas: React.FC<CrosshairCanvasProps> = ({
     }
   };
 
-if (!isMounted) {
-    return (
-      <div style={{
-        width: '100%',
-        height: '400px',
-        background: '#1e1e2e',
-        borderRadius: '8px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center'
-      }}>
-        <div style={{ color: '#6b6b80' }}>Loading...</div>
-      </div>
-    );
-  }
+  const tracking = isHovering && isDesktop;
 
   return (
-    <div 
+    <div
       ref={containerRef}
+      className="view viewport"
+      data-tracking={tracking || undefined}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onMouseMove={handleMouseMove}
       onMouseDown={(e) => {
-        // Left click only, right click does nothing.
         if (!dynamicPreview || e.button !== 0) return;
         fireShot();
         setInput('fire', true);
       }}
-      style={{
-        width: '100%',
-        height: `${canvasSize.height}px`,
-        position: 'relative',
-        borderRadius: '8px',
-        overflow: 'hidden',
-        background: '#2E3440',
-        border: '1px solid #434C5E',
-        cursor: (isHovering && isDesktop) ? 'none' : 'default'
-      }}
     >
-      {background && background !== '/images/dark.svg' && (
-        <div style={{
-          position: 'absolute',
-          inset: 0,
-          backgroundImage: `url(${background})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          opacity: 0.8,
-          pointerEvents: 'none'
-        }} />
+      {background !== BACKGROUNDS[0].path && (
+        <div className="viewport-photo" style={{ backgroundImage: agent && showAgent ? `url(${agent}), url(${background})` : `url(${background})` }} />
       )}
 
-      <canvas
-        ref={canvasRef}
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: '100%',
-          height: '100%',
-          imageRendering: 'pixelated',
-          pointerEvents: 'none'
-        }}
-      />
+      <canvas ref={canvasRef} className="viewport-canvas" />
 
-      {/* Cursor Crosshair - Only show on desktop when hovering */}
-      {isHovering && isDesktop && (
+      {tracking && (
         <canvas
           ref={cursorCanvasRef}
+          className="viewport-cursor"
           style={{
-            position: 'absolute',
             left: mousePos.x - CURSOR_SIZE / 2,
             top: mousePos.y - CURSOR_SIZE / 2,
-            width: `${CURSOR_SIZE}px`,
-            height: `${CURSOR_SIZE}px`,
-            pointerEvents: 'none',
-            imageRendering: 'pixelated',
-            zIndex: 100
+            width: CURSOR_SIZE,
+            height: CURSOR_SIZE
           }}
         />
       )}
 
-      <div style={{
-        position: 'absolute',
-        top: '12px',
-        right: '12px',
-        padding: '4px 8px',
-        background: 'rgba(0, 0, 0, 0.7)',
-        borderRadius: '4px',
-        fontSize: '10px',
-        color: '#fff',
-        fontFamily: 'monospace',
-        pointerEvents: 'none'
-      }}>
-        {styleLabel(crosshairConfig.style).toUpperCase()}{crosshairConfig.tStyleEnabled ? ' · T' : ''}
-      </div>
+      <span className="chip viewport-style">
+        {styleLabel(crosshairConfig.style)}{crosshairConfig.tStyleEnabled && styleControls(crosshairConfig.style).tStyle ? ' (T)' : ''}
+      </span>
+
+      {agent && (
+        <button
+          type="button"
+          className="chip viewport-agent"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => { setShowAgent(!showAgent); if (e.detail > 0) e.currentTarget.blur(); }}
+        >
+          {showAgent ? 'Hide agent' : 'Show agent'}
+        </button>
+      )}
 
       {isDynamic && (
-        <div
-          onMouseDown={(e) => e.stopPropagation()}
-          style={{ position: 'absolute', bottom: '12px', right: '12px', zIndex: 101 }}
-        >
         <select
+          className="chip viewport-weapon"
+          aria-label="Weapon used for the dynamic spread"
           value={weaponId}
+          onMouseDown={(e) => e.stopPropagation()}
           onChange={(e) => { setWeapon(e.target.value); e.currentTarget.blur(); }}
-          title="Weapon used for the dynamic spread"
-          style={{
-            padding: '6px 8px',
-            background: 'rgba(0, 0, 0, 0.7)',
-            border: '1px solid rgba(139, 92, 246, 0.5)',
-            borderRadius: '4px',
-            fontSize: '11px',
-            color: '#fff',
-            fontFamily: 'monospace',
-            cursor: 'pointer'
-          }}
         >
           {WEAPONS.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select>
-        </div>
       )}
 
-      {/* Hover indicator - Only show on desktop */}
       {isDesktop && (
-        <div style={{
-          position: 'absolute',
-          bottom: '12px',
-          left: '12px',
-          padding: '4px 8px',
-          background: 'rgba(0, 0, 0, 0.7)',
-          borderRadius: '4px',
-          fontSize: '10px',
-          color: '#fff',
-          fontFamily: 'monospace',
-          pointerEvents: 'none'
-        }}>
-          {dynamicPreview ? 'WASD run · Shift walk · C crouch · Hold left click to fire' : 'Hover to see crosshair'}
-        </div>
+        <span className="chip viewport-hint">
+          {dynamicPreview ? 'WASD to run, Shift to walk, C to crouch, Space to jump, hold left click to fire' : 'Move your mouse here to aim'}
+        </span>
       )}
     </div>
   );

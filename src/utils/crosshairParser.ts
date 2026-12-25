@@ -19,7 +19,7 @@ const STYLE_NAMES: Record<number, string> = {
     2: 'Dynamic Cross (Classic)',
     3: 'Static Circle',
     4: 'Static Cross',
-    5: 'Dynamic Cross (Legacy)',
+    5: 'Dynamic Cross (Legacy/Shot Feedback)',
     6: 'Dot Only',
     7: 'Dynamic Quadrant',
     8: 'Static Square',
@@ -106,20 +106,27 @@ const LEGACY_PRESET_COLORS: [number, number, number][] = [
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-const legacyUnitsToPixels = (units: number) => Math.round((units * PREVIEW_SCREEN_HEIGHT) / 480);
+const roundHalfEven = (value: number) => {
+    const floor = Math.floor(value);
+    if (Math.abs(value - floor - 0.5) > 1e-6) return Math.round(value);
+    return floor % 2 === 0 ? floor : floor + 1;
+};
+
+const legacyUnitsToPixels = (units: number) => roundHalfEven((units * PREVIEW_SCREEN_HEIGHT) / 480);
 
 const LEGACY_V1_STYLE_MAP: Record<number, number> = {
-    0: 0, // Default -> Dynamic Cross
-    1: 4, // Default Static -> Static Cross
-    2: 2, // Classic -> Dynamic Cross (Classic)
-    3: 0, // Classic Dynamic -> Dynamic Cross
-    4: 4, // Classic Static -> Static Cross
-    5: 5, // Legacy -> Dynamic Cross (Legacy)
+    0: 0,
+    1: 4,
+    2: 2,
+    3: 0,
+    4: 4,
+    5: 5,
 };
 
 function fromLegacyV1(c: CrosshairLegacyV1): CrosshairConfig {
     const [red, green, blue] =
         c.color === 5 ? [c.red, c.green, c.blue] : LEGACY_PRESET_COLORS[c.color] ?? [0, 255, 0];
+    const thickness = clamp(legacyUnitsToPixels(c.thickness), 1, 32);
 
     return {
         ...DEFAULT_CROSSHAIR,
@@ -132,9 +139,9 @@ function fromLegacyV1(c: CrosshairLegacyV1): CrosshairConfig {
         green,
         blue,
         alpha: c.alphaEnabled ? c.alpha : 255,
-        gap: Math.trunc(c.gap) + 4,
+        gap: Math.max(0, Math.trunc(c.gap + 4)) + Math.ceil(thickness / 2),
         length: clamp(legacyUnitsToPixels(c.length), 0, 255),
-        thickness: clamp(legacyUnitsToPixels(c.thickness), 1, 32),
+        thickness,
         splitDistance: c.splitDistance,
         innerSplitAlpha: clamp(c.innerSplitAlpha, 0, 1),
         outerSplitAlpha: clamp(c.outerSplitAlpha, 0.3, 1),
@@ -155,6 +162,7 @@ function fromPixelLegacy(c: CrosshairLegacyV3 | CrosshairLegacyV4): CrosshairCon
         green: c.green,
         blue: c.blue,
         alpha: c.alpha,
+        outlineAlpha: c.alpha,
         gap: c.gap,
         length: c.length,
         thickness: c.thickness,

@@ -1,84 +1,36 @@
 'use client';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { CrosshairConfig } from '../types/crosshair';
 import { toShareCode } from '../utils/crosshairParser';
+import { useCopy } from '../utils/useCopy';
 
 interface ShareCodeProps {
     config: CrosshairConfig;
 }
 
 const ShareCode: React.FC<ShareCodeProps> = ({ config }) => {
-    const [copied, setCopied] = useState(false);
-    const [copiedUrl, setCopiedUrl] = useState(false);
-
+    const { copied, copy } = useCopy();
     const shareCode = useMemo(() => toShareCode(config), [config]);
 
-    const handleCopy = () => {
-        navigator.clipboard.writeText(shareCode).catch(() => {});
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-    };
-
-    const handleCopyUrl = () => {
-        navigator.clipboard.writeText(window.location.href).catch(() => {});
-        setCopiedUrl(true);
-        setTimeout(() => setCopiedUrl(false), 2000);
-    };
-
     return (
-        <div>
+        <>
             <input
                 type="text"
+                className="field"
+                aria-label="Share code"
                 value={shareCode}
                 readOnly
-                style={{
-                    width: '100%',
-                    padding: '10px',
-                    background: '#1e1e2e',
-                    border: '1px solid rgba(139, 92, 246, 0.2)',
-                    borderRadius: '6px',
-                    color: '#ffffff',
-                    fontSize: '13px',
-                    fontFamily: 'monospace',
-                    marginBottom: '12px'
-                }}
+                onFocus={(e) => e.currentTarget.select()}
             />
-            <button
-                onClick={handleCopy}
-                style={{
-                    width: '100%',
-                    padding: '10px',
-                    background: copied ? '#10b981' : '#8b5cf6',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '6px',
-                    fontSize: '13px',
-                    fontWeight: '500',
-                    cursor: 'pointer',
-                    transition: 'background 0.2s',
-                    marginBottom: '8px'
-                }}
-            >
-                {copied ? 'Copied!' : 'Copy Share Code'}
-            </button>
-            <button
-                onClick={handleCopyUrl}
-                style={{
-                    width: '100%',
-                    padding: '10px',
-                    background: copiedUrl ? '#10b981' : '#1e1e2e',
-                    color: copiedUrl ? '#ffffff' : '#a78bfa',
-                    border: '1px solid rgba(139, 92, 246, 0.3)',
-                    borderRadius: '6px',
-                    fontSize: '13px',
-                    fontWeight: '500',
-                    cursor: 'pointer',
-                    transition: 'background 0.2s'
-                }}
-            >
-                {copiedUrl ? 'Copied!' : 'Copy URL'}
-            </button>
-        </div>
+            <div className="btn-pair">
+                <button type="button" className="btn" onClick={() => copy(window.location.href, 'url')}>
+                    {copied === 'url' ? 'Copied' : 'Copy link'}
+                </button>
+                <button type="button" className="btn btn-primary" onClick={() => copy(shareCode, 'code')}>
+                    {copied === 'code' ? 'Copied' : 'Copy share code'}
+                </button>
+            </div>
+        </>
     );
 };
 

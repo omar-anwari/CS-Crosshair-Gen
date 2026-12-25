@@ -1,8 +1,14 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { JetBrains_Mono, Saira_Semi_Condensed } from 'next/font/google';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'] });
+const ui = Saira_Semi_Condensed({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-ui',
+});
+
+const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-console' });
 
 export const metadata: Metadata = {
   title: 'CS2 Crosshair Generator',
@@ -15,12 +21,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark">
-      <body
-        className={`${inter.className} antialiased`}
-      >
-        {children}
-      </body>
+    <html lang="en" className={`${ui.variable} ${mono.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }
