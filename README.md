@@ -14,7 +14,7 @@ A small project that'll let people create custom crosshairs for CS2 in their bro
 - **Map Backgrounds**: Preview your crosshair on a few different maps, with an agent to aim at that you can turn off
 
 ## Thanks
-Thanks to https://prosettings.net/ for their site. Helped me figure out how to parse the codes. That shit hard
+Thanks to https://prosettings.net/ for their site. Helped me figure out how to parse the codes. That shit hard. The pro crosshairs come from their player pages too
 
 Thanks to [csgo-sharecode](https://github.com/akiver/csgo-sharecode) for handling the new CS2 code formats, and [Source 2 Viewer](https://valveresourceformat.github.io) for getting the weapon data and agent models out of the game files. The agents and maps belong to Valve
 

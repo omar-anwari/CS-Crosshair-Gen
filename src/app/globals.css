@@ -621,7 +621,11 @@ select {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
   gap: 8px;
-  margin-top: 8px;
+  max-height: min(600px, 70vh);
+  margin: 5px -3px 0;
+  padding: 3px;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .pros:empty {

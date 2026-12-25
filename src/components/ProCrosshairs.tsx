@@ -20,7 +20,7 @@ const ProCrosshairs: React.FC<ProCrosshairsProps> = ({ onSelectCrosshair }) => {
     const [searchTerm, setSearchTerm] = useState('');
     const { copied, copy } = useCopy();
 
-    const term = searchTerm.toLowerCase();
+    const term = searchTerm.trim().toLowerCase();
     const filteredCrosshairs = decodedPros.filter(pro =>
         [pro.name, pro.team, pro.role].some(text => text?.toLowerCase().includes(term))
     );
